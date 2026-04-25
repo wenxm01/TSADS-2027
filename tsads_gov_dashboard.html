@@ -1,0 +1,475 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>天津智慧农情决策系统 · 政府端大屏</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;}
+body{background:#0D1B2A;color:#fff;font-family:'Microsoft YaHei',sans-serif;overflow:hidden;height:100vh;width:100vw;}
+/* 顶部标题栏 */
+.header{height:64px;background:linear-gradient(90deg,#0D1B2A,#1A3A5C,#0D1B2A);border-bottom:1px solid rgba(74,144,217,0.4);display:flex;align-items:center;justify-content:space-between;padding:0 24px;position:relative;}
+.header::after{content:'';position:absolute;bottom:0;left:0;right:0;height:2px;background:linear-gradient(90deg,transparent,#4A90D9,transparent);}
+.header-title{font-size:22px;font-weight:700;letter-spacing:3px;background:linear-gradient(90deg,#7ECEF4,#fff,#4A90D9);-webkit-background-clip:text;-webkit-text-fill-color:transparent;}
+.header-sub{font-size:12px;color:#4A90D9;margin-top:2px;letter-spacing:2px;}
+.header-right{display:flex;align-items:center;gap:20px;font-size:13px;color:#7ECEF4;}
+.header-time{font-size:20px;font-weight:700;color:#fff;font-family:monospace;}
+.status-dot{width:8px;height:8px;border-radius:50%;background:#27AE60;box-shadow:0 0 6px #27AE60;animation:pulse 2s infinite;}
+@keyframes pulse{0%,100%{opacity:1;}50%{opacity:0.4;}}
+
+/* 主体三列布局 */
+.main{display:grid;grid-template-columns:320px 1fr 320px;gap:0;height:calc(100vh - 64px);}
+
+/* 左栏 */
+.left-panel,.right-panel{background:rgba(13,27,42,0.95);padding:12px;overflow-y:auto;display:flex;flex-direction:column;gap:10px;}
+.panel-block{background:rgba(255,255,255,0.04);border:1px solid rgba(74,144,217,0.2);border-radius:8px;padding:12px;position:relative;overflow:hidden;}
+.panel-block::before{content:'';position:absolute;top:0;left:0;right:0;height:2px;background:linear-gradient(90deg,#4A90D9,transparent);}
+.block-title{font-size:12px;color:#4A90D9;letter-spacing:2px;margin-bottom:10px;display:flex;align-items:center;gap:6px;}
+.block-title::before{content:'';width:3px;height:12px;background:#4A90D9;border-radius:2px;}
+
+/* 预警看板 */
+.warn-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;}
+.warn-item{border-radius:6px;padding:10px 8px;text-align:center;cursor:pointer;transition:transform .2s;}
+.warn-item:hover{transform:scale(1.05);}
+.warn-item.blue{background:rgba(74,144,217,0.15);border:1px solid #4A90D9;}
+.warn-item.yellow{background:rgba(255,193,7,0.15);border:1px solid #FFC107;}
+.warn-item.orange{background:rgba(255,153,51,0.15);border:1px solid #FF9933;}
+.warn-item.red{background:rgba(231,76,60,0.15);border:1px solid #E74C3C;}
+.warn-num{font-size:28px;font-weight:700;}
+.warn-item.blue .warn-num{color:#4A90D9;}
+.warn-item.yellow .warn-num{color:#FFC107;}
+.warn-item.orange .warn-num{color:#FF9933;}
+.warn-item.red .warn-num{color:#E74C3C;}
+.warn-label{font-size:11px;color:#aaa;margin-top:2px;}
+
+/* 气象实况 */
+.weather-row{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;}
+.weather-main{text-align:center;}
+.weather-temp{font-size:42px;font-weight:700;color:#7ECEF4;}
+.weather-desc{font-size:12px;color:#aaa;}
+.weather-stats{display:grid;grid-template-columns:1fr 1fr;gap:6px;}
+.ws-item{background:rgba(255,255,255,0.05);border-radius:6px;padding:6px 8px;}
+.ws-label{font-size:10px;color:#888;}
+.ws-val{font-size:14px;color:#7ECEF4;font-weight:600;}
+.forecast-row{display:flex;gap:4px;margin-top:8px;}
+.fc-day{flex:1;background:rgba(255,255,255,0.04);border-radius:4px;padding:4px 2px;text-align:center;font-size:10px;}
+.fc-day .fc-t{font-size:13px;color:#fff;font-weight:600;}
+.fc-day .fc-d{color:#aaa;font-size:10px;}
+
+/* NDVI 柱状图 */
+.bar-chart{display:flex;align-items:flex-end;gap:6px;height:80px;margin-top:8px;}
+.bar-item{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;}
+.bar{width:100%;border-radius:3px 3px 0 0;background:linear-gradient(180deg,#4A90D9,#27AE60);transition:height .5s;}
+.bar-label{font-size:10px;color:#aaa;}
+.bar-val{font-size:10px;color:#7ECEF4;}
+
+/* NDVI 数值 */
+.ndvi-big{font-size:48px;font-weight:700;color:#27AE60;text-shadow:0 0 20px rgba(39,174,96,0.5);text-align:center;line-height:1;}
+.ndvi-sub{text-align:center;font-size:12px;color:#aaa;margin-top:4px;}
+.ndvi-change{text-align:center;font-size:13px;color:#27AE60;margin-top:4px;}
+
+/* AI统计 */
+.ai-stats{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;}
+.ai-stat{text-align:center;background:rgba(74,144,217,0.08);border-radius:6px;padding:8px 4px;}
+.ai-stat-num{font-size:22px;font-weight:700;color:#4A90D9;}
+.ai-stat-label{font-size:10px;color:#aaa;margin-top:2px;}
+.progress-bar{height:6px;background:rgba(255,255,255,0.1);border-radius:3px;overflow:hidden;margin-top:4px;}
+.progress-fill{height:100%;border-radius:3px;background:linear-gradient(90deg,#4A90D9,#27AE60);}
+
+/* 中间地图区域 */
+.map-area{position:relative;background:#071220;overflow:hidden;}
+.map-canvas{width:100%;height:100%;position:relative;}
+/* 模拟GIS地图背景 */
+.map-bg{position:absolute;inset:0;background:radial-gradient(ellipse at 50% 50%,#0D2035 0%,#071220 100%);}
+/* 网格线 */
+.map-grid{position:absolute;inset:0;background-image:linear-gradient(rgba(74,144,217,0.05) 1px,transparent 1px),linear-gradient(90deg,rgba(74,144,217,0.05) 1px,transparent 1px);background-size:40px 40px;}
+/* 农田区域 */
+.field-svg{position:absolute;inset:0;width:100%;height:100%;}
+/* 站点标记 */
+.station-dot{position:absolute;width:10px;height:10px;border-radius:50%;background:#27AE60;box-shadow:0 0 8px #27AE60;transform:translate(-50%,-50%);cursor:pointer;animation:stationPulse 3s infinite;}
+.station-dot:hover{transform:translate(-50%,-50%) scale(1.5);}
+@keyframes stationPulse{0%,100%{box-shadow:0 0 4px #27AE60;}50%{box-shadow:0 0 16px #27AE60,0 0 30px rgba(39,174,96,0.3);}}
+.station-dot.warn{background:#FF9933;box-shadow:0 0 8px #FF9933;animation:warnPulse 1.5s infinite;}
+@keyframes warnPulse{0%,100%{box-shadow:0 0 4px #FF9933;}50%{box-shadow:0 0 16px #FF9933,0 0 30px rgba(255,153,51,0.4);}}
+/* 地图控件 */
+.map-controls{position:absolute;top:12px;left:12px;display:flex;flex-direction:column;gap:6px;z-index:10;}
+.map-btn{width:32px;height:32px;background:rgba(26,58,92,0.9);border:1px solid rgba(74,144,217,0.4);border-radius:4px;display:flex;align-items:center;justify-content:center;cursor:pointer;color:#4A90D9;font-size:16px;transition:all .2s;}
+.map-btn:hover{background:#1A3A5C;border-color:#4A90D9;}
+.map-legend{position:absolute;bottom:12px;left:12px;background:rgba(13,27,42,0.9);border:1px solid rgba(74,144,217,0.2);border-radius:6px;padding:10px 12px;z-index:10;}
+.legend-title{font-size:11px;color:#4A90D9;margin-bottom:6px;}
+.legend-item{display:flex;align-items:center;gap:6px;font-size:11px;color:#aaa;margin-bottom:3px;}
+.legend-color{width:16px;height:8px;border-radius:2px;}
+.map-toolbar{position:absolute;top:12px;right:12px;display:flex;gap:6px;z-index:10;}
+.toolbar-btn{padding:5px 12px;border-radius:4px;border:1px solid rgba(74,144,217,0.4);background:rgba(26,58,92,0.9);color:#7ECEF4;font-size:12px;cursor:pointer;transition:all .2s;}
+.toolbar-btn.active{background:#1A3A5C;border-color:#4A90D9;color:#fff;}
+/* 视频弹窗 */
+.video-popup{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);background:rgba(13,27,42,0.97);border:1px solid #4A90D9;border-radius:8px;padding:12px;width:320px;z-index:50;display:none;}
+.vp-title{font-size:13px;color:#4A90D9;margin-bottom:8px;display:flex;justify-content:space-between;}
+.vp-close{cursor:pointer;color:#aaa;}
+.vp-screen{width:100%;height:160px;background:#000;border-radius:4px;position:relative;overflow:hidden;display:flex;align-items:center;justify-content:center;}
+.vp-scan{position:absolute;width:100%;height:2px;background:linear-gradient(90deg,transparent,#4A90D9,transparent);animation:scanMove 2s linear infinite;}
+@keyframes scanMove{0%{top:0;}100%{top:100%;}}
+.vp-info{font-size:11px;color:#aaa;margin-top:6px;}
+
+/* 右栏 */
+/* 土壤墒情 */
+.soil-map{height:120px;background:linear-gradient(135deg,#1a4a1a,#2d8a2d,#ffd700,#e74c3c);border-radius:6px;position:relative;overflow:hidden;margin-bottom:8px;}
+.soil-overlay{position:absolute;inset:0;background:radial-gradient(circle at 30% 40%,rgba(39,174,96,0.6),transparent 40%),radial-gradient(circle at 70% 60%,rgba(231,76,60,0.4),transparent 35%),radial-gradient(circle at 50% 20%,rgba(255,215,0,0.5),transparent 30%);}
+.soil-label{position:absolute;font-size:10px;color:#fff;text-shadow:0 0 4px #000;}
+.soil-scale{display:flex;justify-content:space-between;font-size:10px;color:#aaa;margin-top:4px;}
+.soil-grad{height:6px;border-radius:3px;background:linear-gradient(90deg,#E74C3C,#FF9933,#FFC107,#27AE60,#1A3A5C);}
+
+/* 视频站面板 */
+.video-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px;}
+.video-thumb{border-radius:4px;overflow:hidden;cursor:pointer;position:relative;border:1px solid rgba(74,144,217,0.2);transition:border-color .2s;}
+.video-thumb:hover{border-color:#4A90D9;}
+.vt-screen{height:60px;background:#001a2a;position:relative;overflow:hidden;display:flex;align-items:center;justify-content:center;}
+.vt-scan{position:absolute;width:100%;height:1px;background:rgba(74,144,217,0.6);animation:scanMove var(--dur,3s) linear infinite;}
+.vt-label{font-size:10px;color:#aaa;padding:3px 4px;display:flex;justify-content:space-between;}
+.vt-status{font-size:10px;}
+.vt-status.ok{color:#27AE60;}
+.vt-status.warn{color:#FF9933;}
+/* 农田分布图标 */
+.field-icon{font-size:20px;opacity:0.3;}
+
+/* 滚动条样式 */
+::-webkit-scrollbar{width:4px;}
+::-webkit-scrollbar-track{background:transparent;}
+::-webkit-scrollbar-thumb{background:rgba(74,144,217,0.3);border-radius:2px;}
+</style>
+</head>
+<body>
+
+<!-- 顶部标题栏 -->
+<div class="header">
+  <div>
+    <div class="header-title">天津智慧农情决策系统（TSADS）2027</div>
+    <div class="header-sub">政府端 · 可视化决策驾驶舱</div>
+  </div>
+  <div class="header-right">
+    <div style="display:flex;align-items:center;gap:6px;"><div class="status-dot"></div>系统运行正常</div>
+    <div>72站点在线 <span style="color:#27AE60;font-weight:700;">69/72</span></div>
+    <div class="header-time" id="clock">2026-04-25 09:30:00</div>
+  </div>
+</div>
+
+<div class="main">
+  <!-- 左栏 -->
+  <div class="left-panel">
+    <!-- 预警看板 -->
+    <div class="panel-block">
+      <div class="block-title">今日预警信息看板</div>
+      <div class="warn-grid">
+        <div class="warn-item blue"><div class="warn-num">12</div><div class="warn-label">蓝色预警</div></div>
+        <div class="warn-item yellow"><div class="warn-num">5</div><div class="warn-label">黄色预警</div></div>
+        <div class="warn-item orange"><div class="warn-num">3</div><div class="warn-label">橙色预警</div></div>
+        <div class="warn-item red"><div class="warn-num">1</div><div class="warn-label">红色预警</div></div>
+      </div>
+      <div style="margin-top:10px;">
+        <div style="font-size:11px;color:#888;margin-bottom:6px;">预警分类统计</div>
+        <div style="display:flex;flex-direction:column;gap:4px;">
+          <div style="display:flex;justify-content:space-between;font-size:11px;"><span style="color:#aaa;">土壤干旱预警</span><span style="color:#FF9933;">8条</span></div>
+          <div style="display:flex;justify-content:space-between;font-size:11px;"><span style="color:#aaa;">病虫害预警</span><span style="color:#FFC107;">6条</span></div>
+          <div style="display:flex;justify-content:space-between;font-size:11px;"><span style="color:#aaa;">气象灾害预警</span><span style="color:#4A90D9;">4条</span></div>
+          <div style="display:flex;justify-content:space-between;font-size:11px;"><span style="color:#aaa;">设备离线告警</span><span style="color:#E74C3C;">3条</span></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 气象实况 -->
+    <div class="panel-block">
+      <div class="block-title">气象实况</div>
+      <div class="weather-row">
+        <div class="weather-main">
+          <div class="weather-temp">24°C</div>
+          <div class="weather-desc">晴转多云</div>
+        </div>
+        <div class="weather-stats">
+          <div class="ws-item"><div class="ws-label">湿度</div><div class="ws-val">62%</div></div>
+          <div class="ws-item"><div class="ws-label">风速</div><div class="ws-val">3.2m/s</div></div>
+          <div class="ws-item"><div class="ws-label">降雨</div><div class="ws-val">0mm</div></div>
+          <div class="ws-item"><div class="ws-label">气压</div><div class="ws-val">1012hPa</div></div>
+        </div>
+      </div>
+      <div style="font-size:11px;color:#888;margin-bottom:4px;">未来7天预报</div>
+      <div class="forecast-row">
+        <div class="fc-day"><div class="fc-d">今日</div><div class="fc-t">24°</div><div class="fc-d">晴</div></div>
+        <div class="fc-day"><div class="fc-d">明日</div><div class="fc-t">22°</div><div class="fc-d">多云</div></div>
+        <div class="fc-day"><div class="fc-d">后日</div><div class="fc-t">19°</div><div class="fc-d">小雨</div></div>
+        <div class="fc-day"><div class="fc-d">4/28</div><div class="fc-t">21°</div><div class="fc-d">晴</div></div>
+        <div class="fc-day"><div class="fc-d">4/29</div><div class="fc-t">26°</div><div class="fc-d">晴</div></div>
+        <div class="fc-day"><div class="fc-d">4/30</div><div class="fc-t">28°</div><div class="fc-d">晴</div></div>
+        <div class="fc-day"><div class="fc-d">5/01</div><div class="fc-t">25°</div><div class="fc-d">多云</div></div>
+      </div>
+    </div>
+
+    <!-- 作物长势 NDVI -->
+    <div class="panel-block">
+      <div class="block-title">作物长势指数 NDVI</div>
+      <div class="ndvi-big">0.72</div>
+      <div class="ndvi-sub">全域NDVI均值</div>
+      <div class="ndvi-change">↑ 较上周 +0.03 · 良好状态</div>
+      <div style="font-size:11px;color:#888;margin:8px 0 4px;">各区对比</div>
+      <div class="bar-chart">
+        <div class="bar-item"><div class="bar" style="height:70%;background:linear-gradient(180deg,#4A90D9,#27AE60);"></div><div class="bar-label">武清</div><div class="bar-val">0.74</div></div>
+        <div class="bar-item"><div class="bar" style="height:65%;background:linear-gradient(180deg,#4A90D9,#27AE60);"></div><div class="bar-label">宁河</div><div class="bar-val">0.71</div></div>
+        <div class="bar-item"><div class="bar" style="height:80%;background:linear-gradient(180deg,#4A90D9,#27AE60);"></div><div class="bar-label">宝坻</div><div class="bar-val">0.76</div></div>
+        <div class="bar-item"><div class="bar" style="height:55%;background:linear-gradient(180deg,#FF9933,#FFC107);"></div><div class="bar-label">静海</div><div class="bar-val">0.63</div></div>
+        <div class="bar-item"><div class="bar" style="height:72%;background:linear-gradient(180deg,#4A90D9,#27AE60);"></div><div class="bar-label">蓟州</div><div class="bar-val">0.75</div></div>
+      </div>
+    </div>
+
+    <!-- AI决策统计 -->
+    <div class="panel-block">
+      <div class="block-title">AI决策统计（本月）</div>
+      <div class="ai-stats">
+        <div class="ai-stat"><div class="ai-stat-num">1,284</div><div class="ai-stat-label">推送方案数</div></div>
+        <div class="ai-stat"><div class="ai-stat-num">87%</div><div class="ai-stat-label">方案采纳率</div></div>
+        <div class="ai-stat"><div class="ai-stat-num">93%</div><div class="ai-stat-label">执行进度</div></div>
+      </div>
+      <div style="margin-top:10px;">
+        <div style="display:flex;justify-content:space-between;font-size:11px;margin-bottom:3px;"><span style="color:#aaa;">施肥方案执行率</span><span style="color:#27AE60;">94%</span></div>
+        <div class="progress-bar"><div class="progress-fill" style="width:94%;"></div></div>
+        <div style="display:flex;justify-content:space-between;font-size:11px;margin:5px 0 3px;"><span style="color:#aaa;">灌溉方案执行率</span><span style="color:#4A90D9;">89%</span></div>
+        <div class="progress-bar"><div class="progress-fill" style="width:89%;background:linear-gradient(90deg,#4A90D9,#7ECEF4);"></div></div>
+        <div style="display:flex;justify-content:space-between;font-size:11px;margin:5px 0 3px;"><span style="color:#aaa;">病虫害响应率</span><span style="color:#FF9933;">78%</span></div>
+        <div class="progress-bar"><div class="progress-fill" style="width:78%;background:linear-gradient(90deg,#FF9933,#FFC107);"></div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 中间地图 -->
+  <div class="map-area">
+    <div class="map-bg"></div>
+    <div class="map-grid"></div>
+
+    <!-- SVG农田分布 -->
+    <svg class="field-svg" viewBox="0 0 800 600" preserveAspectRatio="xMidYMid slice">
+      <!-- 天津地形轮廓简化 -->
+      <polygon points="150,80 350,50 500,70 600,120 650,200 620,350 580,450 500,520 380,540 250,510 150,450 100,350 80,250 100,150" fill="rgba(26,74,26,0.15)" stroke="rgba(74,144,217,0.3)" stroke-width="1.5"/>
+      <!-- 农田地块 -->
+      <rect x="180" y="150" width="80" height="60" rx="2" fill="rgba(39,174,96,0.25)" stroke="rgba(39,174,96,0.5)" stroke-width="1"/>
+      <rect x="270" y="140" width="100" height="70" rx="2" fill="rgba(39,174,96,0.3)" stroke="rgba(39,174,96,0.5)" stroke-width="1"/>
+      <rect x="380" y="160" width="90" height="65" rx="2" fill="rgba(39,174,96,0.2)" stroke="rgba(39,174,96,0.4)" stroke-width="1"/>
+      <rect x="200" y="230" width="120" height="80" rx="2" fill="rgba(255,215,0,0.2)" stroke="rgba(255,215,0,0.4)" stroke-width="1"/>
+      <rect x="340" y="240" width="110" height="75" rx="2" fill="rgba(39,174,96,0.25)" stroke="rgba(39,174,96,0.5)" stroke-width="1"/>
+      <rect x="460" y="220" width="100" height="70" rx="2" fill="rgba(39,174,96,0.3)" stroke="rgba(39,174,96,0.5)" stroke-width="1"/>
+      <rect x="160" y="330" width="130" height="85" rx="2" fill="rgba(231,76,60,0.15)" stroke="rgba(231,76,60,0.4)" stroke-width="1"/>
+      <rect x="310" y="340" width="100" height="80" rx="2" fill="rgba(39,174,96,0.2)" stroke="rgba(39,174,96,0.4)" stroke-width="1"/>
+      <rect x="420" y="330" width="120" height="80" rx="2" fill="rgba(39,174,96,0.25)" stroke="rgba(39,174,96,0.5)" stroke-width="1"/>
+      <rect x="550" y="300" width="80" height="65" rx="2" fill="rgba(255,153,51,0.2)" stroke="rgba(255,153,51,0.4)" stroke-width="1"/>
+      <!-- 河流 -->
+      <path d="M 100 300 Q 200 280 300 320 Q 400 360 500 340 Q 580 320 640 360" fill="none" stroke="rgba(74,144,217,0.4)" stroke-width="3"/>
+      <!-- NDVI热力渐变叠加 -->
+      <defs>
+        <radialGradient id="ndvi1" cx="50%" cy="50%">
+          <stop offset="0%" stop-color="rgba(39,174,96,0.4)"/>
+          <stop offset="100%" stop-color="transparent"/>
+        </radialGradient>
+        <radialGradient id="ndvi2" cx="50%" cy="50%">
+          <stop offset="0%" stop-color="rgba(231,76,60,0.3)"/>
+          <stop offset="100%" stop-color="transparent"/>
+        </radialGradient>
+      </defs>
+      <ellipse cx="300" cy="250" rx="150" ry="100" fill="url(#ndvi1)" opacity="0.6"/>
+      <ellipse cx="190" cy="370" rx="80" ry="60" fill="url(#ndvi2)" opacity="0.5"/>
+      <!-- 区域标签 -->
+      <text x="280" y="180" fill="rgba(255,255,255,0.6)" font-size="14" font-family="Microsoft YaHei">武清区</text>
+      <text x="430" y="200" fill="rgba(255,255,255,0.6)" font-size="14" font-family="Microsoft YaHei">宝坻区</text>
+      <text x="320" y="370" fill="rgba(255,255,255,0.6)" font-size="14" font-family="Microsoft YaHei">宁河区</text>
+      <text x="180" y="400" fill="rgba(255,255,255,0.6)" font-size="13" font-family="Microsoft YaHei">静海区</text>
+      <text x="500" y="350" fill="rgba(255,255,255,0.6)" font-size="13" font-family="Microsoft YaHei">蓟州区</text>
+    </svg>
+
+    <!-- 72站点标记（模拟位置） -->
+    <div class="station-dot" style="left:28%;top:27%;" title="武清-01号站"></div>
+    <div class="station-dot" style="left:35%;top:32%;" title="武清-02号站"></div>
+    <div class="station-dot" style="left:42%;top:25%;" title="武清-03号站"></div>
+    <div class="station-dot" style="left:55%;top:30%;" title="宝坻-01号站"></div>
+    <div class="station-dot" style="left:62%;top:35%;" title="宝坻-02号站"></div>
+    <div class="station-dot" style="left:48%;top:42%;" title="宁河-01号站"></div>
+    <div class="station-dot" style="left:40%;top:55%;" title="宁河-02号站"></div>
+    <div class="station-dot warn" style="left:25%;top:60%;" title="静海-01号站（离线告警）"></div>
+    <div class="station-dot" style="left:32%;top:50%;" title="静海-02号站"></div>
+    <div class="station-dot" style="left:67%;top:50%;" title="蓟州-01号站"></div>
+    <div class="station-dot" style="left:72%;top:42%;" title="蓟州-02号站"></div>
+    <div class="station-dot" style="left:20%;top:40%;" title="武清-04号站"></div>
+    <div class="station-dot warn" style="left:58%;top:48%;" title="宁河-03号站（信号弱）"></div>
+    <div class="station-dot" style="left:50%;top:60%;" title="宁河-04号站"></div>
+    <div class="station-dot" style="left:44%;top:38%;" title="武清-05号站"></div>
+    <div class="station-dot" style="left:38%;top:44%;" title="宝坻-03号站"></div>
+
+    <!-- 地图控件 -->
+    <div class="map-controls">
+      <div class="map-btn">+</div>
+      <div class="map-btn">−</div>
+      <div class="map-btn" style="font-size:12px;">⊕</div>
+      <div class="map-btn" style="font-size:12px;">⊞</div>
+    </div>
+
+    <!-- 工具栏 -->
+    <div class="map-toolbar">
+      <div class="toolbar-btn active">NDVI热力图</div>
+      <div class="toolbar-btn">卫星影像</div>
+      <div class="toolbar-btn">土壤墒情</div>
+      <div class="toolbar-btn">地块边界</div>
+    </div>
+
+    <!-- 图例 -->
+    <div class="map-legend">
+      <div class="legend-title">作物长势图例</div>
+      <div class="legend-item"><div class="legend-color" style="background:#27AE60;"></div>优良（NDVI>0.7）</div>
+      <div class="legend-item"><div class="legend-color" style="background:#FFC107;"></div>良好（0.5-0.7）</div>
+      <div class="legend-item"><div class="legend-color" style="background:#FF9933;"></div>偏低（0.3-0.5）</div>
+      <div class="legend-item"><div class="legend-color" style="background:#E74C3C;"></div>异常（&lt;0.3）</div>
+      <div class="legend-item"><div class="legend-color" style="background:#27AE60;border-radius:50%;"></div>视频站（正常）</div>
+      <div class="legend-item"><div class="legend-color" style="background:#FF9933;border-radius:50%;"></div>视频站（告警）</div>
+    </div>
+
+    <!-- 时间轴 -->
+    <div style="position:absolute;bottom:0;left:0;right:0;background:rgba(13,27,42,0.9);border-top:1px solid rgba(74,144,217,0.2);padding:8px 16px;display:flex;align-items:center;gap:12px;z-index:10;">
+      <div style="font-size:12px;color:#4A90D9;white-space:nowrap;">时间轴回溯</div>
+      <div style="flex:1;height:4px;background:rgba(255,255,255,0.1);border-radius:2px;position:relative;">
+        <div style="position:absolute;left:0;top:0;height:100%;width:85%;background:linear-gradient(90deg,#1A3A5C,#4A90D9);border-radius:2px;"></div>
+        <div style="position:absolute;left:85%;top:50%;transform:translate(-50%,-50%);width:14px;height:14px;border-radius:50%;background:#4A90D9;box-shadow:0 0 8px #4A90D9;cursor:pointer;"></div>
+      </div>
+      <div style="font-size:12px;color:#aaa;white-space:nowrap;">2026-04-25</div>
+      <div style="font-size:12px;color:#4A90D9;cursor:pointer;white-space:nowrap;">▶ 播放</div>
+    </div>
+  </div>
+
+  <!-- 右栏 -->
+  <div class="right-panel">
+    <!-- 土壤墒情地图 -->
+    <div class="panel-block">
+      <div class="block-title">土壤墒情分布图</div>
+      <div class="soil-map">
+        <div class="soil-overlay"></div>
+        <div class="soil-label" style="top:20%;left:40%;">武清 62%</div>
+        <div class="soil-label" style="top:50%;left:60%;">宝坻 71%</div>
+        <div class="soil-label" style="top:70%;left:30%;">静海 43%</div>
+        <div class="soil-label" style="top:30%;left:70%;">蓟州 68%</div>
+      </div>
+      <div class="soil-grad"></div>
+      <div class="soil-scale">
+        <span>干旱 20%</span><span>40%</span><span>60%</span><span>适宜 80%</span>
+      </div>
+      <div style="margin-top:8px;font-size:11px;">
+        <div style="display:flex;justify-content:space-between;margin-bottom:3px;"><span style="color:#E74C3C;">⚠ 干旱预警区域</span><span style="color:#E74C3C;">3处</span></div>
+        <div style="display:flex;justify-content:space-between;"><span style="color:#aaa;">建议灌溉面积</span><span style="color:#FF9933;">12,450亩</span></div>
+      </div>
+    </div>
+
+    <!-- 视频站快速调取 -->
+    <div class="panel-block">
+      <div class="block-title">视频站快速调取</div>
+      <div style="display:flex;justify-content:space-between;font-size:11px;margin-bottom:8px;">
+        <span style="color:#aaa;">在线 <span style="color:#27AE60;font-weight:700;">69</span></span>
+        <span style="color:#aaa;">离线 <span style="color:#E74C3C;font-weight:700;">2</span></span>
+        <span style="color:#aaa;">告警 <span style="color:#FF9933;font-weight:700;">1</span></span>
+      </div>
+      <div class="video-grid">
+        <div class="video-thumb" onclick="showVideoPopup(this)">
+          <div class="vt-screen"><div class="vt-scan" style="--dur:2.5s;"></div><span style="font-size:18px;opacity:0.3;">📹</span></div>
+          <div class="vt-label"><span>武清-01</span><span class="vt-status ok">●在线</span></div>
+        </div>
+        <div class="video-thumb" onclick="showVideoPopup(this)">
+          <div class="vt-screen"><div class="vt-scan" style="--dur:3.5s;"></div><span style="font-size:18px;opacity:0.3;">📹</span></div>
+          <div class="vt-label"><span>宝坻-01</span><span class="vt-status ok">●在线</span></div>
+        </div>
+        <div class="video-thumb" onclick="showVideoPopup(this)">
+          <div class="vt-screen"><div class="vt-scan" style="--dur:2s;"></div><span style="font-size:18px;opacity:0.3;">📹</span></div>
+          <div class="vt-label"><span>宁河-02</span><span class="vt-status ok">●在线</span></div>
+        </div>
+        <div class="video-thumb">
+          <div class="vt-screen" style="background:#1a0000;"><span style="font-size:11px;color:#E74C3C;">离线</span></div>
+          <div class="vt-label"><span>静海-01</span><span class="vt-status warn">●告警</span></div>
+        </div>
+      </div>
+      <div style="text-align:center;margin-top:8px;"><button style="background:rgba(74,144,217,0.15);border:1px solid #4A90D9;color:#4A90D9;padding:4px 16px;border-radius:4px;cursor:pointer;font-size:12px;">查看全部72站点</button></div>
+    </div>
+
+    <!-- 今日农事统计 -->
+    <div class="panel-block">
+      <div class="block-title">今日农事概况</div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:8px;">
+        <div style="background:rgba(39,174,96,0.1);border:1px solid rgba(39,174,96,0.3);border-radius:6px;padding:8px;text-align:center;">
+          <div style="font-size:22px;color:#27AE60;font-weight:700;">156</div>
+          <div style="font-size:10px;color:#aaa;">今日施肥任务</div>
+        </div>
+        <div style="background:rgba(74,144,217,0.1);border:1px solid rgba(74,144,217,0.3);border-radius:6px;padding:8px;text-align:center;">
+          <div style="font-size:22px;color:#4A90D9;font-weight:700;">89</div>
+          <div style="font-size:10px;color:#aaa;">今日灌溉任务</div>
+        </div>
+        <div style="background:rgba(255,153,51,0.1);border:1px solid rgba(255,153,51,0.3);border-radius:6px;padding:8px;text-align:center;">
+          <div style="font-size:22px;color:#FF9933;font-weight:700;">23</div>
+          <div style="font-size:10px;color:#aaa;">病虫害预警</div>
+        </div>
+        <div style="background:rgba(127,90,219,0.1);border:1px solid rgba(127,90,219,0.3);border-radius:6px;padding:8px;text-align:center;">
+          <div style="font-size:22px;color:#7F5ADB;font-weight:700;">12</div>
+          <div style="font-size:10px;color:#aaa;">AI方案待推送</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 核心指标 -->
+    <div class="panel-block">
+      <div class="block-title">全市农业核心指标</div>
+      <div style="display:flex;flex-direction:column;gap:6px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;font-size:12px;">
+          <span style="color:#aaa;">监测农田总面积</span><span style="color:#fff;font-weight:600;">342,680亩</span>
+        </div>
+        <div style="display:flex;justify-content:space-between;align-items:center;font-size:12px;">
+          <span style="color:#aaa;">今年预计总产量</span><span style="color:#27AE60;font-weight:600;">185,430吨</span>
+        </div>
+        <div style="display:flex;justify-content:space-between;align-items:center;font-size:12px;">
+          <span style="color:#aaa;">同比增产预测</span><span style="color:#27AE60;font-weight:600;">+7.3%</span>
+        </div>
+        <div style="display:flex;justify-content:space-between;align-items:center;font-size:12px;">
+          <span style="color:#aaa;">AI方案节水效果</span><span style="color:#4A90D9;font-weight:600;">-28.4%</span>
+        </div>
+        <div style="display:flex;justify-content:space-between;align-items:center;font-size:12px;">
+          <span style="color:#aaa;">农户APP活跃用户</span><span style="color:#7ECEF4;font-weight:600;">2,847人</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 视频弹窗 -->
+<div class="video-popup" id="videoPopup">
+  <div class="vp-title">
+    <span>📹 视频站实时画面 · 武清-01号站</span>
+    <span class="vp-close" onclick="closeVideoPopup()">✕</span>
+  </div>
+  <div class="vp-screen">
+    <div class="vp-scan"></div>
+    <div style="font-size:30px;opacity:0.15;">🌾</div>
+    <div style="position:absolute;top:4px;right:6px;font-size:10px;color:#27AE60;">● LIVE</div>
+    <div style="position:absolute;bottom:4px;left:6px;font-size:10px;color:#fff;opacity:0.7;">2026-04-25 09:30:15</div>
+  </div>
+  <div class="vp-info">位置：武清区大孟庄镇 | 坐标：117.12°E, 39.38°N | PTZ控制：水平360° 垂直±90° 30x变焦</div>
+</div>
+
+<script>
+// 时钟
+function updateClock(){
+  const now=new Date();
+  const pad=n=>String(n).padStart(2,'0');
+  document.getElementById('clock').textContent=`${now.getFullYear()}-${pad(now.getMonth()+1)}-${pad(now.getDate())} ${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
+}
+setInterval(updateClock,1000);
+updateClock();
+
+// 视频弹窗
+function showVideoPopup(el){
+  const label=el.querySelector('.vt-label span')?.textContent||'';
+  document.querySelector('.vp-title span').textContent=`📹 视频站实时画面 · ${label}号站`;
+  document.getElementById('videoPopup').style.display='block';
+}
+function closeVideoPopup(){
+  document.getElementById('videoPopup').style.display='none';
+}
+</script>
+</body>
+</html>

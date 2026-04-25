@@ -1,0 +1,628 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TSADS 2027 — 农事管理集群</title>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body { background: #0D1B2A; color: #E8F0F8; font-family: "Microsoft YaHei", sans-serif; min-height: 100vh; }
+:root { --primary: #4A90D9; --primary-light: #7AB8F5; --accent: #00D4AA; --warn: #F5A623; --danger: #E74C3C; --bg-card: #162B47; --bg-card2: #1A3557; --border: #2A4F7C; --text-muted: #7A9BB8; }
+.panel-header { display:flex; justify-content:space-between; align-items:center; padding:16px 24px; background:#162B47; border-bottom:1px solid var(--border); position:sticky; top:0; z-index:100; }
+.panel-header h1 { font-size:20px; font-weight:700; color:var(--primary-light); display:flex; align-items:center; gap:10px; }
+.panel-header h1 span { font-size:12px; color:var(--text-muted); font-weight:400; }
+.header-actions { display:flex; gap:12px; }
+.btn { padding:7px 18px; border-radius:6px; border:1px solid var(--primary); background:transparent; color:var(--primary-light); cursor:pointer; font-size:13px; transition:all 0.2s; }
+.btn:hover { background:rgba(74,144,217,0.15); box-shadow:0 0 15px rgba(74,144,217,0.4); }
+.btn-primary { background:var(--primary); color:#fff; border-color:var(--primary); }
+.btn-primary:hover { background:var(--primary-light); }
+.btn-accent { background:var(--accent); color:#0D1B2A; border-color:var(--accent); font-weight:700; }
+.top-nav { display:flex; gap:0; background:#0F2035; border-bottom:1px solid var(--border); padding:0 24px; overflow-x:auto; }
+.top-nav .tab-btn { padding:12px 20px; background:none; border:none; color:var(--text-muted); cursor:pointer; font-size:14px; border-bottom:2px solid transparent; white-space:nowrap; transition:all 0.2s; }
+.top-nav .tab-btn.active { color:var(--primary-light); border-bottom-color:var(--primary); }
+.main-grid { display:grid; grid-template-columns:1fr 1fr 1fr; gap:16px; padding:20px; }
+.card { background:var(--bg-card); border:1px solid var(--border); border-radius:10px; overflow:hidden; }
+.card-title { padding:12px 16px; font-size:13px; font-weight:600; color:var(--primary-light); background:var(--bg-card2); border-bottom:1px solid var(--border); display:flex; justify-content:space-between; align-items:center; }
+.card-title .subtitle { font-size:11px; color:var(--text-muted); font-weight:400; }
+.card-body { padding:16px; }
+.card-full { grid-column:1 / -1; }
+.overflow-y { max-height:350px; overflow-y:auto; }
+::-webkit-scrollbar { width:4px; } ::-webkit-scrollbar-thumb { background:var(--border); border-radius:2px; }
+
+/* 病虫害 */
+.pest-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; margin-bottom:16px; }
+.pest-stat { text-align:center; padding:14px 8px; background:var(--bg-card2); border-radius:8px; border:1px solid var(--border); }
+.pest-stat .val { font-size:24px; font-weight:700; color:var(--accent); }
+.pest-stat .label { font-size:11px; color:var(--text-muted); margin-top:4px; }
+.pest-stat.warn .val { color:var(--warn); }
+.pest-stat.danger .val { color:var(--danger); }
+
+.pest-alert-card { display:flex; gap:12px; padding:12px; background:#0A1520; border-radius:8px; border:1px solid; margin-bottom:10px; }
+.pest-alert-card.danger { border-color:var(--danger); border-left-width:3px; }
+.pest-alert-card.warn { border-color:var(--warn); border-left-width:3px; }
+.pest-alert-card.info { border-color:var(--primary); border-left-width:3px; }
+.pest-alert-icon { font-size:28px; flex-shrink:0; }
+.pest-alert-body { flex:1; }
+.pest-alert-title { font-size:13px; font-weight:700; color:#fff; }
+.pest-alert-meta { font-size:11px; color:var(--text-muted); margin-top:4px; display:flex; gap:12px; flex-wrap:wrap; }
+.pest-alert-tag { padding:2px 8px; border-radius:10px; font-size:10px; }
+.pest-alert-tag.red { background:rgba(231,76,60,0.2); color:#E74C3C; }
+.pest-alert-tag.orange { background:rgba(245,166,35,0.2); color:#F5A623; }
+.pest-alert-tag.blue { background:rgba(74,144,217,0.2); color:#7AB8F5; }
+
+/* 诊断知识图谱 */
+.diag-graph { background:#0A1520; border-radius:8px; padding:16px; border:1px solid var(--border); }
+.diag-node { display:flex; align-items:center; gap:8px; padding:8px 0; border-bottom:1px solid rgba(42,79,124,0.3); font-size:12px; }
+.diag-node:last-child { border-bottom:none; }
+.diag-node-icon { width:28px; height:28px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:14px; flex-shrink:0; }
+.diag-node-icon.symptom { background:rgba(231,76,60,0.2); }
+.diag-node-icon.cause { background:rgba(245,166,35,0.2); }
+.diag-node-icon.action { background:rgba(0,212,170,0.2); }
+.diag-node-text { flex:1; color:var(--primary-light); }
+.diag-node-conn { color:var(--text-muted); font-size:11px; width:20px; text-align:center; }
+
+/* 农事日历 */
+.calendar-grid { display:grid; grid-template-columns:repeat(7,1fr); gap:4px; margin-bottom:16px; }
+.cal-day-header { text-align:center; font-size:11px; color:var(--text-muted); padding:6px 0; font-weight:600; }
+.cal-day { aspect-ratio:1; display:flex; flex-direction:column; align-items:center; justify-content:center; border-radius:6px; border:1px solid transparent; cursor:pointer; font-size:12px; transition:all 0.2s; gap:2px; }
+.cal-day:hover { border-color:var(--primary); background:rgba(74,144,217,0.1); }
+.cal-day.other-month { color:#3A5A7A; }
+.cal-day.today { border-color:var(--primary); background:rgba(74,144,217,0.15); color:var(--primary-light); font-weight:700; }
+.cal-day.has-task { position:relative; }
+.cal-dot { width:4px; height:4px; border-radius:50%; background:var(--accent); }
+.cal-dot.yellow { background:var(--warn); }
+.cal-dot.blue { background:var(--primary); }
+.cal-dot.red { background:var(--danger); }
+
+.calendar-legend { display:flex; gap:12px; flex-wrap:wrap; margin-bottom:12px; }
+.cal-legend-item { display:flex; align-items:center; gap:6px; font-size:11px; color:var(--text-muted); }
+.cal-legend-dot { width:8px; height:8px; border-radius:50%; }
+
+/* 任务列表 */
+.task-list { display:flex; flex-direction:column; gap:8px; }
+.task-item { display:flex; align-items:center; gap:10px; padding:10px 12px; background:#0A1520; border-radius:8px; border:1px solid var(--border); }
+.task-check { width:20px; height:20px; border-radius:50%; border:2px solid var(--primary); flex-shrink:0; cursor:pointer; display:flex; align-items:center; justify-content:center; font-size:12px; transition:all 0.2s; }
+.task-check.done { background:var(--accent); border-color:var(--accent); }
+.task-body { flex:1; }
+.task-name { font-size:13px; font-weight:600; color:#fff; }
+.task-meta { font-size:11px; color:var(--text-muted); margin-top:2px; }
+.task-tags { display:flex; gap:6px; flex-wrap:wrap; }
+.task-tag { padding:1px 7px; border-radius:10px; font-size:10px; }
+.task-tag.pend { background:rgba(74,144,217,0.15); color:var(--primary-light); }
+.task-tag.done { background:rgba(0,212,170,0.15); color:var(--accent); }
+.task-tag.overdue { background:rgba(231,76,60,0.15); color:var(--danger); }
+
+/* 成本收益 */
+.cost-summary { display:grid; grid-template-columns:1fr 1fr 1fr 1fr; gap:10px; margin-bottom:16px; }
+.cost-item { text-align:center; padding:14px 8px; background:var(--bg-card2); border-radius:8px; border:1px solid var(--border); }
+.cost-item .val { font-size:22px; font-weight:700; }
+.cost-item .label { font-size:10px; color:var(--text-muted); margin-top:4px; }
+.cost-item.income .val { color:var(--accent); }
+.cost-item.expense .val { color:var(--danger); }
+.cost-item.profit .val { color:var(--warn); }
+.cost-item.roi .val { color:var(--primary-light); }
+
+.cost-breakdown { display:flex; flex-direction:column; gap:8px; }
+.cost-row { display:flex; align-items:center; gap:8px; }
+.cost-label { width:70px; font-size:12px; color:var(--text-muted); flex-shrink:0; }
+.cost-bar-wrap { flex:1; height:18px; background:#0A1520; border-radius:4px; overflow:hidden; }
+.cost-bar { height:100%; border-radius:4px; transition:width 0.8s ease; }
+.cost-val { width:60px; text-align:right; font-size:12px; font-weight:600; flex-shrink:0; }
+
+/* 追溯码 */
+.trace-hero {
+  display:flex; align-items:center; gap:16px; padding:20px;
+  background:linear-gradient(135deg,rgba(0,212,170,0.1),rgba(74,144,217,0.1));
+  border-radius:12px; border:1px solid var(--border); margin-bottom:16px;
+}
+.qr-box { width:80px; height:80px; background:#fff; border-radius:8px; display:flex; align-items:center; justify-content:center; flex-shrink:0; }
+.qr-box canvas { width:64px; height:64px; }
+.trace-info { flex:1; }
+.trace-title { font-size:16px; font-weight:700; color:#fff; }
+.trace-id { font-size:12px; color:var(--accent); font-family:monospace; margin-top:4px; }
+.trace-meta { display:flex; gap:10px; flex-wrap:wrap; margin-top:8px; }
+.trace-meta span { font-size:11px; padding:2px 8px; background:rgba(74,144,217,0.15); color:var(--primary-light); border-radius:10px; }
+.trace-btns { display:flex; flex-direction:column; gap:8px; }
+
+.trace-timeline { display:flex; flex-direction:column; gap:0; }
+.trace-step { display:flex; gap:12px; padding-bottom:16px; position:relative; }
+.trace-step:not(:last-child)::before { content:''; position:absolute; left:15px; top:32px; bottom:0; width:2px; background:var(--border); }
+.trace-dot { width:32px; height:32px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:14px; border:2px solid; background:var(--bg-dark); flex-shrink:0; z-index:1; }
+.trace-dot.done { border-color:var(--accent); }
+.trace-dot.active { border-color:var(--primary); box-shadow:0 0 10px rgba(74,144,217,0.5); background:var(--primary); }
+.trace-dot.pending { border-color:var(--border); }
+.trace-content { flex:1; padding-top:4px; }
+.trace-title2 { font-size:13px; font-weight:600; color:#fff; }
+.trace-desc { font-size:11px; color:var(--text-muted); margin-top:2px; }
+.trace-time { font-size:10px; color:var(--text-muted); margin-top:2px; }
+</style>
+</head>
+<body>
+
+<header class="panel-header">
+  <h1>
+    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#4A90D9" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+    TSADS 2027 — 农事管理集群
+    <span>PC端 · 模块09/10/11/12</span>
+  </h1>
+  <div class="header-actions">
+    <button class="btn">📤 导出记录</button>
+    <button class="btn btn-primary">📋 生成报告</button>
+  </div>
+</header>
+
+<nav class="top-nav">
+  <button class="tab-btn active">🐛 病虫草害AI诊断</button>
+  <button class="tab-btn">📈 产量预测与追溯</button>
+  <button class="tab-btn">📅 农事日历</button>
+  <button class="tab-btn">💰 成本收益分析</button>
+</nav>
+
+<div class="main-grid">
+
+  <!-- ===== 病虫害AI诊断 ===== -->
+  <div class="card">
+    <div class="card-title">🐛 病虫草害预警<div class="subtitle">全域统计 · 6月实时</div></div>
+    <div class="card-body">
+      <div class="pest-grid">
+        <div class="pest-stat">
+          <div class="val">38</div>
+          <div class="label">稻瘟病预警</div>
+        </div>
+        <div class="pest-stat warn">
+          <div class="val">56</div>
+          <div class="label">稻飞虱</div>
+        </div>
+        <div class="pest-stat danger">
+          <div class="val">12</div>
+          <div class="label">稻纵卷叶螟</div>
+        </div>
+        <div class="pest-stat">
+          <div class="val">27</div>
+          <div class="label">纹枯病</div>
+        </div>
+        <div class="pest-stat warn">
+          <div class="val">43</div>
+          <div class="label">稗草</div>
+        </div>
+        <div class="pest-stat">
+          <div class="val">8</div>
+          <div class="label">其他</div>
+        </div>
+      </div>
+      <div class="pest-alert-card danger">
+        <div class="pest-alert-icon">🔴</div>
+        <div class="pest-alert-body">
+          <div class="pest-alert-title">稻纵卷叶螟 — 宁河区七里海镇</div>
+          <div class="pest-alert-meta">
+            <span>发生面积：<strong>128亩</strong></span>
+            <span>危害等级：<strong style="color:#E74C3C;">重度</strong></span>
+            <span>上报时间：6月18日 09:30</span>
+          </div>
+          <div style="display:flex;gap:6px;margin-top:6px;flex-wrap:wrap;">
+            <span class="pest-alert-tag red">需紧急防控</span>
+            <span class="pest-alert-tag orange">建议用药：氯虫苯甲酰胺</span>
+          </div>
+        </div>
+        <button class="btn" style="font-size:11px;padding:4px 10px;align-self:flex-start;">详情</button>
+      </div>
+      <div class="pest-alert-card warn">
+        <div class="pest-alert-icon">🟡</div>
+        <div class="pest-alert-body">
+          <div class="pest-alert-title">稻飞虱 — 宝坻区林亭口镇</div>
+          <div class="pest-alert-meta">
+            <span>发生面积：<strong>85亩</strong></span>
+            <span>危害等级：<strong style="color:#F5A623;">中度</strong></span>
+          </div>
+          <div style="display:flex;gap:6px;margin-top:6px;flex-wrap:wrap;">
+            <span class="pest-alert-tag orange">建议用药：噻虫嗪+吡蚜酮</span>
+          </div>
+        </div>
+        <button class="btn" style="font-size:11px;padding:4px 10px;align-self:flex-start;">详情</button>
+      </div>
+      <div class="pest-alert-card info">
+        <div class="pest-alert-icon">🔵</div>
+        <div class="pest-alert-body">
+          <div class="pest-alert-title">稻瘟病 — 武清区崔黄口镇</div>
+          <div class="pest-alert-meta">
+            <span>发生面积：<strong>42亩</strong></span>
+            <span>危害等级：<strong style="color:#7AB8F5;">轻度</strong></span>
+          </div>
+        </div>
+        <button class="btn" style="font-size:11px;padding:4px 10px;align-self:flex-start;">详情</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 知识图谱诊断 -->
+  <div class="card">
+    <div class="card-title">🧠 病虫害知识图谱诊断<div class="subtitle">综合NDVI+土壤+气象多维分析</div></div>
+    <div class="card-body overflow-y">
+      <div style="margin-bottom:12px;display:flex;gap:8px;">
+        <input placeholder="输入症状描述或上传图片..." style="flex:1;background:#0A1520;border:1px solid #2A4F7C;color:#E8F0F8;padding:8px 12px;border-radius:6px;font-size:12px;"/>
+        <button class="btn btn-primary" style="padding:8px 16px;">🔍 诊断</button>
+      </div>
+      <div class="diag-graph">
+        <div style="font-size:12px;color:var(--text-muted);margin-bottom:10px;">📋 诊断推理链：宝坻-林亭口-T-089</div>
+        <div class="diag-node">
+          <div class="diag-node-icon symptom">🔴</div>
+          <div class="diag-node-text">叶片出现黄褐色梭形病斑，叶缘卷曲</div>
+          <div class="diag-node-conn">↓</div>
+        </div>
+        <div class="diag-node">
+          <div class="diag-node-icon symptom">🔴</div>
+          <div class="diag-node-text">NDVI=0.31（偏离正常-41%）</div>
+          <div class="diag-node-conn">↓</div>
+        </div>
+        <div class="diag-node">
+          <div class="diag-node-icon cause">🧠</div>
+          <div class="diag-node-text">综合判断：<strong style="color:#E74C3C;">稻瘟病（叶瘟）</strong></div>
+          <div class="diag-node-conn">↓</div>
+        </div>
+        <div class="diag-node">
+          <div class="diag-node-icon cause">💧</div>
+          <div class="diag-node-text">诱因：近期连续阴雨+高温高湿（湿度>85%）</div>
+          <div class="diag-node-conn">↓</div>
+        </div>
+        <div class="diag-node">
+          <div class="diag-node-icon action">💊</div>
+          <div class="diag-node-text" style="color:#00D4AA;font-weight:600;">防治方案：75%三环唑20g/亩 或 40%稻瘟灵100ml/亩，晴天施药</div>
+        </div>
+      </div>
+      <div style="margin-top:12px;display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+        <div style="background:#0A1520;border-radius:6px;padding:10px;border:1px solid #2A4F7C;">
+          <div style="font-size:10px;color:#7A9BB8;">历史案例库命中</div>
+          <div style="font-size:13px;font-weight:600;color:#fff;margin-top:4px;">相似案例 23 例</div>
+          <div style="font-size:10px;color:var(--accent);margin-top:2px;">平均治愈率 91%</div>
+        </div>
+        <div style="background:#0A1520;border-radius:6px;padding:10px;border:1px solid #2A4F7C;">
+          <div style="font-size:10px;color:#7A9BB8;">诊断置信度</div>
+          <div style="font-size:13px;font-weight:600;color:#00D4AA;margin-top:4px;">92%</div>
+          <div style="font-size:10px;color:#7A9BB8;">YOLO+知识图谱融合</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== 产量追溯 ===== -->
+  <div class="card">
+    <div class="card-title">📈 产量预测与追溯<div class="subtitle">一田一码 · 全生命周期可追溯</div></div>
+    <div class="card-body">
+      <div class="trace-hero">
+        <div class="qr-box">
+          <svg width="64" height="64" viewBox="0 0 64 64">
+            <rect width="64" height="64" fill="#fff"/>
+            <rect x="4" y="4" width="24" height="24" fill="#000"/>
+            <rect x="8" y="8" width="8" height="8" fill="#fff"/>
+            <rect x="12" y="12" width="8" height="8" fill="#000"/>
+            <rect x="36" y="4" width="24" height="24" fill="#000"/>
+            <rect x="40" y="8" width="8" height="8" fill="#fff"/>
+            <rect x="44" y="12" width="8" height="8" fill="#000"/>
+            <rect x="4" y="36" width="24" height="24" fill="#000"/>
+            <rect x="8" y="40" width="8" height="8" fill="#fff"/>
+            <rect x="12" y="44" width="8" height="8" fill="#000"/>
+            <rect x="36" y="36" width="8" height="8" fill="#000"/>
+            <rect x="48" y="36" width="12" height="8" fill="#000"/>
+            <rect x="36" y="48" width="8" height="12" fill="#000"/>
+            <rect x="48" y="48" width="4" height="4" fill="#fff"/>
+            <rect x="56" y="48" width="4" height="4" fill="#fff"/>
+            <rect x="48" y="56" width="4" height="4" fill="#fff"/>
+            <rect x="56" y="56" width="4" height="4" fill="#000"/>
+            <rect x="44" y="44" width="4" height="4" fill="#000"/>
+          </svg>
+        </div>
+        <div class="trace-info">
+          <div class="trace-title">林亭口T-089 水稻追溯档案</div>
+          <div class="trace-id">码：TJ-BD-LTK-T089-2026</div>
+          <div class="trace-meta">
+            <span>品种：津原89</span>
+            <span>面积：328亩</span>
+            <span>农户：张建设</span>
+          </div>
+        </div>
+        <div class="trace-btns">
+          <button class="btn btn-primary" style="font-size:12px;padding:6px 14px;">📥 下载证书</button>
+          <button class="btn" style="font-size:12px;padding:6px 14px;">🖨️ 打印标签</button>
+        </div>
+      </div>
+
+      <div class="trace-timeline">
+        <div class="trace-step">
+          <div class="trace-dot done">✓</div>
+          <div class="trace-content">
+            <div class="trace-title2">整地与基肥施用</div>
+            <div class="trace-desc">撒施复合肥15-15-15，30kg/亩，机械翻耕</div>
+            <div class="trace-time">4月12日 · 操作员：张建设</div>
+          </div>
+        </div>
+        <div class="trace-step">
+          <div class="trace-dot done">✓</div>
+          <div class="trace-content">
+            <div class="trace-title2">播种</div>
+            <div class="trace-desc">机械播种，品种津原89，用种量4.5kg/亩，播深2cm</div>
+            <div class="trace-time">4月20日 · 操作员：张建设</div>
+          </div>
+        </div>
+        <div class="trace-step">
+          <div class="trace-dot active">▶</div>
+          <div class="trace-content">
+            <div class="trace-title2">分蘖肥施用</div>
+            <div class="trace-desc">尿素12kg/亩，无人机飞防施用</div>
+            <div class="trace-time">5月15日 · 执行中</div>
+          </div>
+        </div>
+        <div class="trace-step">
+          <div class="trace-dot pending">○</div>
+          <div class="trace-content">
+            <div class="trace-title2">拔节肥施用（待执行）</div>
+            <div class="trace-desc">尿素8kg/亩+氯化钾5kg/亩</div>
+            <div class="trace-time">计划：6月22日</div>
+          </div>
+        </div>
+        <div class="trace-step">
+          <div class="trace-dot pending">○</div>
+          <div class="trace-content">
+            <div class="trace-title2">病虫害防治（待执行）</div>
+            <div class="trace-desc">稻瘟病防治用药：75%三环唑</div>
+            <div class="trace-time">计划：6月20日</div>
+          </div>
+        </div>
+        <div class="trace-step">
+          <div class="trace-dot pending">○</div>
+          <div class="trace-content">
+            <div class="trace-title2">收获</div>
+            <div class="trace-desc">预测产量：712kg/亩，预计10月3–7日收获</div>
+            <div class="trace-time">预计：10月5日</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== 农事日历 ===== -->
+  <div class="card">
+    <div class="card-title">📅 农事日历<div class="subtitle">2026年 · 宝坻区林亭口镇 · 张建设</div></div>
+    <div class="card-body">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+        <button class="btn" style="padding:4px 10px;">◀</button>
+        <span style="font-size:16px;font-weight:700;color:#fff;">2026年6月</span>
+        <button class="btn" style="padding:4px 10px;">▶</button>
+      </div>
+      <div class="calendar-grid">
+        <div class="cal-day-header">日</div><div class="cal-day-header">一</div>
+        <div class="cal-day-header">二</div><div class="cal-day-header">三</div>
+        <div class="cal-day-header">四</div><div class="cal-day-header">五</div>
+        <div class="cal-day-header">六</div>
+        <div class="cal-day other-month"><span>25</span></div>
+        <div class="cal-day other-month"><span>26</span></div>
+        <div class="cal-day other-month"><span>27</span></div>
+        <div class="cal-day other-month"><span>28</span></div>
+        <div class="cal-day other-month"><span>29</span></div>
+        <div class="cal-day other-month"><span>30</span></div>
+        <div class="cal-day other-month"><span>31</span></div>
+        <div class="cal-day"><span>1</span><div class="cal-dot yellow"></div></div>
+        <div class="cal-day"><span>2</span></div>
+        <div class="cal-day"><span>3</span></div>
+        <div class="cal-day"><span>4</span><div class="cal-dot"></div></div>
+        <div class="cal-day"><span>5</span></div>
+        <div class="cal-day"><span>6</span></div>
+        <div class="cal-day"><span>7</span><div class="cal-dot yellow"></div></div>
+        <div class="cal-day"><span>8</span></div>
+        <div class="cal-day"><span>9</span></div>
+        <div class="cal-day"><span>10</span></div>
+        <div class="cal-day"><span>11</span></div>
+        <div class="cal-day"><span>12</span></div>
+        <div class="cal-day"><span>13</span></div>
+        <div class="cal-day"><span>14</span><div class="cal-dot blue"></div></div>
+        <div class="cal-day"><span>15</span><div class="cal-dot"></div></div>
+        <div class="cal-day"><span>16</span></div>
+        <div class="cal-day"><span>17</span></div>
+        <div class="cal-day today"><span>18</span><div class="cal-dot red"></div></div>
+        <div class="cal-day"><span>19</span></div>
+        <div class="cal-day"><span>20</span><div class="cal-dot blue"></div></div>
+        <div class="cal-day"><span>21</span></div>
+        <div class="cal-day"><span>22</span><div class="cal-dot"></div></div>
+        <div class="cal-day"><span>23</span></div>
+        <div class="cal-day"><span>24</span></div>
+        <div class="cal-day"><span>25</span><div class="cal-dot yellow"></div></div>
+        <div class="cal-day"><span>26</span></div>
+        <div class="cal-day"><span>27</span></div>
+        <div class="cal-day"><span>28</span></div>
+      </div>
+      <div class="calendar-legend">
+        <div class="cal-legend-item"><div class="cal-legend-dot" style="background:var(--accent);"></div>施肥</div>
+        <div class="cal-legend-item"><div class="cal-legend-dot" style="background:var(--warn);"></div>灌溉</div>
+        <div class="cal-legend-item"><div class="cal-legend-dot" style="background:var(--primary);"></div>打药</div>
+        <div class="cal-legend-item"><div class="cal-legend-dot" style="background:var(--danger);"></div>收获</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 今日任务 -->
+  <div class="card">
+    <div class="card-title">✅ 今日农事任务<div class="subtitle">6月18日 · 待执行任务</div></div>
+    <div class="card-body overflow-y">
+      <div class="task-list">
+        <div class="task-item">
+          <div class="task-check"></div>
+          <div class="task-body">
+            <div class="task-name">执行稻瘟病防治打药</div>
+            <div class="task-meta">📍 宝坻林亭口T-089 · 无人机飞防 · 75%三环唑20g/亩</div>
+            <div class="task-tags">
+              <span class="task-tag overdue">⚠️ 已逾期（6月16日）</span>
+              <span class="task-tag pend">🐛 病虫害</span>
+            </div>
+          </div>
+          <button class="btn btn-primary" style="font-size:11px;padding:5px 10px;flex-shrink:0;">执行</button>
+        </div>
+        <div class="task-item">
+          <div class="task-check"></div>
+          <div class="task-body">
+            <div class="task-name">补充灌溉（干旱预警）</div>
+            <div class="task-meta">📍 宝坻林亭口T-089 · 灌溉量20L/亩 · 阀门V-017-A</div>
+            <div class="task-tags">
+              <span class="task-tag pend">💧 灌溉</span>
+            </div>
+          </div>
+          <button class="btn btn-primary" style="font-size:11px;padding:5px 10px;flex-shrink:0;">执行</button>
+        </div>
+        <div class="task-item">
+          <div class="task-check done">✓</div>
+          <div class="task-body">
+            <div class="task-name">分蘖肥追施（已完成）</div>
+            <div class="task-meta">📍 宝坻林亭口T-089 · 尿素12kg/亩 · 5月15日执行</div>
+            <div class="task-tags">
+              <span class="task-tag done">✓ 已完成</span>
+              <span class="task-tag pend">🧪 施肥</span>
+            </div>
+          </div>
+        </div>
+        <div class="task-item">
+          <div class="task-check"></div>
+          <div class="task-body">
+            <div class="task-name">拔节肥施用（待通知）</div>
+            <div class="task-meta">📍 宝坻林亭口T-089 · 尿素8kg/亩+氯化钾5kg/亩</div>
+            <div class="task-tags">
+              <span class="task-tag pend">🧪 施肥</span>
+              <span class="task-tag pend">📅 6月22日</span>
+            </div>
+          </div>
+        </div>
+      </div>
+      <button class="btn btn-primary" style="width:100%;margin-top:12px;">🤖 AI生成任务</button>
+    </div>
+  </div>
+
+  <!-- ===== 成本收益 ===== -->
+  <div class="card">
+    <div class="card-title">💰 成本收益分析<div class="subtitle">2026年 · 林亭口T-089 · 328亩</div></div>
+    <div class="card-body">
+      <div class="cost-summary">
+        <div class="cost-item income">
+          <div class="val">¥2,132,000</div>
+          <div class="label">预期收益</div>
+        </div>
+        <div class="cost-item expense">
+          <div class="val">¥656,000</div>
+          <div class="label">总投入</div>
+        </div>
+        <div class="cost-item profit">
+          <div class="val">¥1,476,000</div>
+          <div class="label">净利润</div>
+        </div>
+        <div class="cost-item roi">
+          <div class="val">225%</div>
+          <div class="label">投入产出比</div>
+        </div>
+      </div>
+      <div class="cost-breakdown">
+        <div style="font-size:12px;color:var(--text-muted);margin-bottom:6px;">成本构成明细</div>
+        <div class="cost-row">
+          <div class="cost-label">🌾 种子</div>
+          <div class="cost-bar-wrap"><div class="cost-bar" style="width:8%;background:#00D4AA;"></div></div>
+          <div class="cost-val" style="color:#00D4AA;">¥53,720</div>
+        </div>
+        <div class="cost-row">
+          <div class="cost-label">🧪 化肥</div>
+          <div class="cost-bar-wrap"><div class="cost-bar" style="width:22%;background:#4A90D9;"></div></div>
+          <div class="cost-val" style="color:#7AB8F5;">¥144,320</div>
+        </div>
+        <div class="cost-row">
+          <div class="cost-label">💊 农药</div>
+          <div class="cost-bar-wrap"><div class="cost-bar" style="width:15%;background:#9B59B6;"></div></div>
+          <div class="cost-val" style="color:#9B59B6;">¥98,400</div>
+        </div>
+        <div class="cost-row">
+          <div class="cost-label">💧 灌溉</div>
+          <div class="cost-bar-wrap"><div class="cost-bar" style="width:5%;background:#3498DB;"></div></div>
+          <div class="cost-val" style="color:#3498DB;">¥32,800</div>
+        </div>
+        <div class="cost-row">
+          <div class="cost-label">🚜 农机</div>
+          <div class="cost-bar-wrap"><div class="cost-bar" style="width:35%;background:#F5A623;"></div></div>
+          <div class="cost-val" style="color:#F5A623;">¥229,600</div>
+        </div>
+        <div class="cost-row">
+          <div class="cost-label">👨‍🌾 人工</div>
+          <div class="cost-bar-wrap"><div class="cost-bar" style="width:15%;background:#E74C3C;"></div></div>
+          <div class="cost-val" style="color:#E74C3C;">¥97,160</div>
+        </div>
+      </div>
+      <div style="margin-top:14px;display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+        <button class="btn" style="font-size:12px;">📷 拍照上传发票</button>
+        <button class="btn" style="font-size:12px;">📊 历史对比</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 历史年度对比 -->
+  <div class="card">
+    <div class="card-title">📊 历史年度对比<div class="subtitle">近3年投入产出对比</div></div>
+    <div class="card-body">
+      <div style="display:flex;gap:6px;align-items:flex-end;height:120px;margin-bottom:12px;">
+        <div style="flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;">
+          <div style="display:flex;gap:3px;align-items:flex-end;height:100%;">
+            <div style="width:12px;height:65%;background:#3498DB;border-radius:3px 3px 0 0;" title="成本"></div>
+            <div style="width:12px;height:90%;background:#00D4AA;border-radius:3px 3px 0 0;" title="收益"></div>
+          </div>
+          <span style="font-size:10px;color:#7A9BB8;">2024</span>
+        </div>
+        <div style="flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;">
+          <div style="display:flex;gap:3px;align-items:flex-end;height:100%;">
+            <div style="width:12px;height:72%;background:#3498DB;border-radius:3px 3px 0 0;"></div>
+            <div style="width:12px;height:95%;background:#00D4AA;border-radius:3px 3px 0 0;"></div>
+          </div>
+          <span style="font-size:10px;color:#7A9BB8;">2025</span>
+        </div>
+        <div style="flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;">
+          <div style="display:flex;gap:3px;align-items:flex-end;height:100%;">
+            <div style="width:12px;height:78%;background:#3498DB;border-radius:3px 3px 0 0;"></div>
+            <div style="width:12px;height:98%;background:#00D4AA;border-radius:3px 3px 0 0;" title="2026预测"></div>
+          </div>
+          <span style="font-size:10px;color:#4A90D9;font-weight:700;">2026↑</span>
+        </div>
+      </div>
+      <div style="display:flex;gap:12px;margin-bottom:12px;flex-wrap:wrap;">
+        <div style="display:flex;align-items:center;gap:6px;font-size:11px;color:#7A9BB8;">
+          <div style="width:12px;height:10px;background:#3498DB;border-radius:2px;"></div> 投入成本
+        </div>
+        <div style="display:flex;align-items:center;gap:6px;font-size:11px;color:#7A9BB8;">
+          <div style="width:12px;height:10px;background:#00D4AA;border-radius:2px;"></div> 收益
+        </div>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;">
+        <div style="text-align:center;padding:10px;background:#0A1520;border-radius:6px;border:1px solid #2A4F7C;">
+          <div style="font-size:10px;color:#7A9BB8;">2026 vs 2025</div>
+          <div style="font-size:16px;font-weight:700;color:#00D4AA;margin-top:4px;">ROI +8%</div>
+        </div>
+        <div style="text-align:center;padding:10px;background:#0A1520;border-radius:6px;border:1px solid #2A4F7C;">
+          <div style="font-size:10px;color:#7A9BB8;">AI优化节省</div>
+          <div style="font-size:16px;font-weight:700;color:#4A90D9;margin-top:4px;">¥8,400</div>
+        </div>
+        <div style="text-align:center;padding:10px;background:#0A1520;border-radius:6px;border:1px solid #2A4F7C;">
+          <div style="font-size:10px;color:#7A9BB8;">产量预测</div>
+          <div style="font-size:16px;font-weight:700;color:#F5A623;margin-top:4px;">712kg/亩</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+document.querySelectorAll('.tab-btn').forEach(btn => {
+  btn.addEventListener('click', function() {
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+    this.classList.add('active');
+  });
+});
+document.querySelectorAll('.task-check').forEach(chk => {
+  chk.addEventListener('click', function() {
+    this.classList.toggle('done');
+    if(this.classList.contains('done')) this.textContent = '✓';
+    else this.textContent = '';
+  });
+});
+</script>
+</body>
+</html>

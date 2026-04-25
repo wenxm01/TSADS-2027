@@ -1,0 +1,549 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TSADS 2027 — 地块与天空地监测</title>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body { background: #0D1B2A; color: #E8F0F8; font-family: "Microsoft YaHei", sans-serif; min-height: 100vh; }
+:root { --primary: #4A90D9; --primary-light: #7AB8F5; --accent: #00D4AA; --warn: #F5A623; --danger: #E74C3C; --bg-card: #162B47; --bg-card2: #1A3557; --border: #2A4F7C; --text-muted: #7A9BB8; }
+.panel-header { display:flex; justify-content:space-between; align-items:center; padding:16px 24px; background:#162B47; border-bottom:1px solid var(--border); position:sticky; top:0; z-index:100; }
+.panel-header h1 { font-size:20px; font-weight:700; color:var(--primary-light); display:flex; align-items:center; gap:10px; }
+.panel-header h1 span { font-size:12px; color:var(--text-muted); font-weight:400; }
+.header-actions { display:flex; gap:12px; }
+.btn { padding:7px 18px; border-radius:6px; border:1px solid var(--primary); background:transparent; color:var(--primary-light); cursor:pointer; font-size:13px; transition:all 0.2s; }
+.btn:hover { background:rgba(74,144,217,0.15); box-shadow:0 0 15px rgba(74,144,217,0.4); }
+.btn-primary { background:var(--primary); color:#fff; border-color:var(--primary); }
+.btn-primary:hover { background:var(--primary-light); }
+.btn-accent { background:var(--accent); color:#0D1B2A; border-color:var(--accent); font-weight:700; }
+.top-nav { display:flex; gap:0; background:#0F2035; border-bottom:1px solid var(--border); padding:0 24px; overflow-x:auto; }
+.top-nav .tab-btn { padding:12px 20px; background:none; border:none; color:var(--text-muted); cursor:pointer; font-size:14px; border-bottom:2px solid transparent; white-space:nowrap; transition:all 0.2s; }
+.top-nav .tab-btn.active { color:var(--primary-light); border-bottom-color:var(--primary); }
+.main-grid { display:grid; grid-template-columns:1fr 1fr 1fr; gap:16px; padding:20px; }
+.card { background:var(--bg-card); border:1px solid var(--border); border-radius:10px; overflow:hidden; }
+.card-title { padding:12px 16px; font-size:13px; font-weight:600; color:var(--primary-light); background:var(--bg-card2); border-bottom:1px solid var(--border); display:flex; justify-content:space-between; align-items:center; }
+.card-title .subtitle { font-size:11px; color:var(--text-muted); font-weight:400; }
+.card-body { padding:16px; }
+.card-full { grid-column:1 / -1; }
+.overflow-y { max-height:320px; overflow-y:auto; }
+::-webkit-scrollbar { width:4px; } ::-webkit-scrollbar-thumb { background:var(--border); border-radius:2px; }
+
+/* 地块地图 */
+.map-container {
+  height: 300px; background: linear-gradient(135deg, #0A1520 0%, #0F2035 50%, #162B47 100%);
+  border-radius:8px; border:1px solid var(--border);
+  position:relative; overflow:hidden;
+}
+.map-grid {
+  position:absolute; inset:0;
+  background-image:
+    linear-gradient(rgba(74,144,217,0.1) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(74,144,217,0.1) 1px, transparent 1px);
+  background-size: 40px 40px;
+}
+.farmland-poly {
+  position:absolute; cursor:pointer; transition:all 0.3s;
+  border-radius:4px; display:flex; align-items:center; justify-content:center;
+  font-size:11px; font-weight:700; color:#fff;
+}
+.farmland-poly:hover { transform:scale(1.05); box-shadow:0 0 20px rgba(0,212,170,0.6); z-index:10; }
+.farmland-poly.rice { background:linear-gradient(135deg,rgba(0,180,100,0.6),rgba(0,212,170,0.3)); border:2px solid #00D4AA; }
+.farmland-poly.wheat { background:linear-gradient(135deg,rgba(245,166,35,0.6),rgba(230,126,34,0.3)); border:2px solid #F5A623; }
+.farmland-poly.vegetable { background:linear-gradient(135deg,rgba(155,89,182,0.6),rgba(142,68,173,0.3)); border:2px solid #9B59B6; }
+.map-legend { position:absolute; bottom:10px; left:10px; background:rgba(13,27,42,0.9); border-radius:6px; padding:8px 12px; border:1px solid var(--border); display:flex; gap:10px; }
+.map-legend-item { display:flex; align-items:center; gap:5px; font-size:10px; color:var(--text-muted); }
+.map-legend-dot { width:10px; height:10px; border-radius:3px; }
+.map-tooltip { position:absolute; background:rgba(22,43,71,0.98); border:1px solid var(--primary); border-radius:8px; padding:12px; min-width:160px; z-index:20; box-shadow:0 4px 20px rgba(0,0,0,0.5); }
+.map-tooltip-title { font-size:13px; font-weight:700; color:#fff; margin-bottom:6px; }
+.map-tooltip-row { display:flex; justify-content:space-between; font-size:11px; color:var(--text-muted); margin-top:4px; }
+.map-tooltip-row strong { color:var(--primary-light); }
+.map-controls { position:absolute; top:10px; right:10px; display:flex; flex-direction:column; gap:6px; }
+.map-btn { width:32px; height:32px; background:rgba(22,43,71,0.9); border:1px solid var(--border); border-radius:6px; color:#7AB8F5; cursor:pointer; display:flex; align-items:center; justify-content:center; font-size:14px; transition:all 0.2s; }
+.map-btn:hover { background:var(--primary); color:#fff; }
+
+/* 地块列表 */
+.farmland-list { display:flex; flex-direction:column; gap:8px; }
+.farmland-item { display:flex; align-items:center; gap:10px; padding:10px 12px; background:#0A1520; border-radius:8px; border:1px solid var(--border); cursor:pointer; transition:all 0.2s; }
+.farmland-item:hover { border-color:var(--primary); background:rgba(74,144,217,0.08); }
+.farmland-item.selected { border-color:var(--primary); background:rgba(74,144,217,0.12); }
+.farm-icon { width:36px; height:36px; border-radius:8px; display:flex; align-items:center; justify-content:center; font-size:18px; flex-shrink:0; }
+.farm-icon.rice { background:rgba(0,212,170,0.15); }
+.farm-info { flex:1; }
+.farm-name { font-size:13px; font-weight:600; color:#fff; }
+.farm-meta { font-size:11px; color:var(--text-muted); margin-top:2px; }
+.farm-score { text-align:center; }
+.farm-score-val { font-size:18px; font-weight:700; color:var(--accent); }
+.farm-score-label { font-size:10px; color:var(--text-muted); }
+
+/* 用户管理 */
+.user-table { width:100%; border-collapse:collapse; font-size:12px; }
+.user-table th { padding:8px 10px; background:var(--bg-card2); color:var(--text-muted); text-align:left; border-bottom:1px solid var(--border); font-weight:600; }
+.user-table td { padding:8px 10px; border-bottom:1px solid rgba(42,79,124,0.3); color:var(--primary-light); }
+.role-badge { display:inline-block; padding:2px 8px; border-radius:10px; font-size:10px; }
+.role-badge.gov { background:rgba(231,76,60,0.15); color:#E74C3C; }
+.role-badge.admin { background:rgba(74,144,217,0.15); color:#7AB8F5; }
+.role-badge.farmer { background:rgba(0,212,170,0.15); color:#00D4AA; }
+.role-badge.tech { background:rgba(155,89,182,0.15); color:#9B59B6; }
+.status-dot { display:inline-block; width:6px; height:6px; border-radius:50%; margin-right:5px; }
+.status-dot.online { background:#00D4AA; }
+.status-dot.offline { background:#E74C3C; }
+
+/* 天空地三源对比 */
+.triple-compare { display:grid; grid-template-columns:1fr 1fr 1fr; gap:10px; }
+.triple-panel { background:#0A1520; border-radius:8px; border:1px solid var(--border); overflow:hidden; }
+.triple-header { padding:8px 12px; background:var(--bg-card2); font-size:12px; font-weight:600; color:var(--primary-light); display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid var(--border); }
+.triple-img { height:120px; background:#050A10; display:flex; align-items:center; justify-content:center; overflow:hidden; position:relative; }
+.triple-img .img-placeholder { font-size:11px; color:var(--text-muted); text-align:center; }
+.triple-footer { padding:8px 12px; font-size:11px; color:var(--text-muted); }
+.detection-box { position:absolute; border:2px solid; border-radius:4px; }
+.detection-box.pest { border-color:#E74C3C; background:rgba(231,76,60,0.15); }
+.detection-box.disease { border-color:#F5A623; background:rgba(245,166,35,0.15); }
+.detection-label { position:absolute; top:-18px; left:0; font-size:9px; padding:1px 4px; background:#E74C3C; color:#fff; border-radius:3px; white-space:nowrap; }
+
+/* 站点分布 */
+.site-grid { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+.site-item { display:flex; align-items:center; gap:8px; padding:8px 10px; background:#0A1520; border-radius:6px; border:1px solid var(--border); }
+.site-marker { width:28px; height:28px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:12px; flex-shrink:0; }
+.site-marker.online { background:rgba(0,212,170,0.2); border:1px solid #00D4AA; color:#00D4AA; }
+.site-marker.offline { background:rgba(231,76,60,0.2); border:1px solid #E74C3C; color:#E74C3C; }
+.site-info { flex:1; }
+.site-name { font-size:12px; font-weight:600; color:#fff; }
+.site-location { font-size:10px; color:var(--text-muted); }
+
+/* 传感器列表 */
+.sensor-list { display:flex; flex-direction:column; gap:8px; }
+.sensor-item { display:flex; align-items:center; gap:10px; padding:10px 12px; background:#0A1520; border-radius:8px; border:1px solid var(--border); }
+.sensor-icon { font-size:20px; flex-shrink:0; }
+.sensor-body { flex:1; }
+.sensor-name { font-size:12px; font-weight:600; color:#fff; }
+.sensor-value { font-size:11px; color:var(--text-muted); margin-top:2px; }
+.sensor-status { font-size:11px; }
+.online-dot { display:inline-block; width:6px; height:6px; border-radius:50%; background:#00D4AA; margin-right:4px; animation:pulse-dot 2s infinite; }
+@keyframes pulse-dot { 0%,100% { opacity:1; } 50% { opacity:0.4; } }
+</style>
+</head>
+<body>
+
+<header class="panel-header">
+  <h1>
+    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#4A90D9" stroke-width="2"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+    TSADS 2027 — 地块与天空地监测中心
+    <span>PC端 · 模块01/02</span>
+  </h1>
+  <div class="header-actions">
+    <button class="btn">➕ 新增地块</button>
+    <button class="btn">📤 导出数据</button>
+    <button class="btn btn-primary">🔄 同步卫星</button>
+  </div>
+</header>
+
+<nav class="top-nav">
+  <button class="tab-btn active">🗺️ 地块GIS地图</button>
+  <button class="tab-btn">👥 用户与权限</button>
+  <button class="tab-btn">🛰️ 天空地三源对比</button>
+  <button class="tab-btn">📡 站点与传感器</button>
+</nav>
+
+<div class="main-grid">
+
+  <!-- ===== GIS地图 ===== -->
+  <div class="card card-full">
+    <div class="card-title">🗺️ 天津全域地块GIS地图<div class="subtitle">全域 1,847 地块 · 面积 487.3万亩</div></div>
+    <div class="card-body">
+      <div style="display:grid; grid-template-columns:1fr 320px; gap:16px;">
+        <div class="map-container" id="gisMap">
+          <div class="map-grid"></div>
+          <!-- 地块标注 -->
+          <div class="farmland-poly rice" style="left:60px;top:40px;width:80px;height:60px;">林亭口<br><small style="font-size:10px;">328亩</small></div>
+          <div class="farmland-poly rice" style="left:160px;top:70px;width:70px;height:50px;">黄庄<br><small style="font-size:10px;">215亩</small></div>
+          <div class="farmland-poly wheat" style="left:260px;top:30px;width:90px;height:55px;">七里海<br><small style="font-size:10px;">420亩</small></div>
+          <div class="farmland-poly rice" style="left:370px;top:80px;width:65px;height:45px;">苗庄<br><small style="font-size:10px;">186亩</small></div>
+          <div class="farmland-poly vegetable" style="left:450px;top:50px;width:75px;height:50px;">双塘<br><small style="font-size:10px;">98亩</small></div>
+          <div class="farmland-poly rice" style="left:550px;top:30px;width:85px;height:60px;">崔黄口<br><small style="font-size:10px;">302亩</small></div>
+          <div class="farmland-poly rice" style="left:640px;top:90px;width:70px;height:48px;">上仓<br><small style="font-size:10px;">178亩</small></div>
+          <!-- 站点图标 -->
+          <div style="position:absolute;left:80px;top:55px;font-size:16px;z-index:5;cursor:pointer;" title="VIP-Site-017">📡</div>
+          <div style="position:absolute;left:280px;top:45px;font-size:16px;z-index:5;cursor:pointer;" title="VIP-Site-042">📡</div>
+          <div style="position:absolute;left:560px;top:55px;font-size:16px;z-index:5;cursor:pointer;" title="VIP-Site-089">📡</div>
+          <div class="map-legend">
+            <div class="map-legend-item"><div class="map-legend-dot" style="background:#00D4AA;"></div>水稻</div>
+            <div class="map-legend-item"><div class="map-legend-dot" style="background:#F5A623;"></div>小麦</div>
+            <div class="map-legend-item"><div class="map-legend-dot" style="background:#9B59B6;"></div>蔬菜</div>
+            <div class="map-legend-item"><div style="font-size:14px;margin-left:4px;">📡</div>视频站</div>
+          </div>
+          <div class="map-controls">
+            <div class="map-btn">+</div>
+            <div class="map-btn">−</div>
+            <div class="map-btn">⊡</div>
+            <div class="map-btn" style="font-size:10px;">区</div>
+          </div>
+          <!-- 悬浮提示 -->
+          <div class="map-tooltip" style="left:170px;top:50px;display:none;" id="mapTooltip">
+            <div class="map-tooltip-title">🌾 林亭口T-089</div>
+            <div class="map-tooltip-row"><span>面积</span><strong>328亩</strong></div>
+            <div class="map-tooltip-row"><span>品种</span><strong>津原89</strong></div>
+            <div class="map-tooltip-row"><span>NDVI</span><strong style="color:#E74C3C;">0.31</strong></div>
+            <div class="map-tooltip-row"><span>预警</span><strong style="color:#E74C3C;">干旱</strong></div>
+          </div>
+        </div>
+        <!-- 统计面板 -->
+        <div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:16px;">
+            <div style="background:#0A1520;border-radius:8px;padding:12px;text-align:center;border:1px solid #2A4F7C;">
+              <div style="font-size:26px;font-weight:700;color:#00D4AA;">1,847</div>
+              <div style="font-size:11px;color:#7A9BB8;">地块总数</div>
+            </div>
+            <div style="background:#0A1520;border-radius:8px;padding:12px;text-align:center;border:1px solid #2A4F7C;">
+              <div style="font-size:26px;font-weight:700;color:#4A90D9;">487.3</div>
+              <div style="font-size:11px;color:#7A9BB8;">万亩</div>
+            </div>
+            <div style="background:#0A1520;border-radius:8px;padding:12px;text-align:center;border:1px solid #2A4F7C;">
+              <div style="font-size:26px;font-weight:700;color:#F5A623;">72</div>
+              <div style="font-size:11px;color:#7A9BB8;">视频站点</div>
+            </div>
+            <div style="background:#0A1520;border-radius:8px;padding:12px;text-align:center;border:1px solid #2A4F7C;">
+              <div style="font-size:26px;font-weight:700;color:#E74C3C;">18</div>
+              <div style="font-size:11px;color:#7A9BB8;">预警地块</div>
+            </div>
+          </div>
+          <div style="font-size:12px;color:#7A9BB8;margin-bottom:8px;">分区地块分布：</div>
+          <div style="display:flex;flex-direction:column;gap:8px;">
+            <div style="display:flex;align-items:center;gap:8px;">
+              <div style="width:70px;font-size:12px;color:var(--text-muted);flex-shrink:0;">宝坻区</div>
+              <div style="flex:1;height:16px;background:#0A1520;border-radius:4px;overflow:hidden;"><div style="height:100%;width:72%;background:linear-gradient(90deg,#00D4AA,#4A90D9);border-radius:4px;"></div></div>
+              <div style="width:40px;font-size:11px;color:#fff;text-align:right;">428块</div>
+            </div>
+            <div style="display:flex;align-items:center;gap:8px;">
+              <div style="width:70px;font-size:12px;color:var(--text-muted);flex-shrink:0;">宁河区</div>
+              <div style="flex:1;height:16px;background:#0A1520;border-radius:4px;overflow:hidden;"><div style="height:100%;width:58%;background:linear-gradient(90deg,#4A90D9,#7AB8F5);border-radius:4px;"></div></div>
+              <div style="width:40px;font-size:11px;color:#fff;text-align:right;">352块</div>
+            </div>
+            <div style="display:flex;align-items:center;gap:8px;">
+              <div style="width:70px;font-size:12px;color:var(--text-muted);flex-shrink:0;">静海区</div>
+              <div style="flex:1;height:16px;background:#0A1520;border-radius:4px;overflow:hidden;"><div style="height:100%;width:45%;background:linear-gradient(90deg,#7AB8F5,#9B59B6);border-radius:4px;"></div></div>
+              <div style="width:40px;font-size:11px;color:#fff;text-align:right;">276块</div>
+            </div>
+            <div style="display:flex;align-items:center;gap:8px;">
+              <div style="width:70px;font-size:12px;color:var(--text-muted);flex-shrink:0;">武清区</div>
+              <div style="flex:1;height:16px;background:#0A1520;border-radius:4px;overflow:hidden;"><div style="height:100%;width:68%;background:linear-gradient(90deg,#00D4AA,#4A90D9);border-radius:4px;"></div></div>
+              <div style="width:40px;font-size:11px;color:#fff;text-align:right;">412块</div>
+            </div>
+            <div style="display:flex;align-items:center;gap:8px;">
+              <div style="width:70px;font-size:12px;color:var(--text-muted);flex-shrink:0;">蓟州区</div>
+              <div style="flex:1;height:16px;background:#0A1520;border-radius:4px;overflow:hidden;"><div style="height:100%;width:38%;background:linear-gradient(90deg,#F5A623,#E67E22);border-radius:4px;"></div></div>
+              <div style="width:40px;font-size:11px;color:#fff;text-align:right;">231块</div>
+            </div>
+            <div style="display:flex;align-items:center;gap:8px;">
+              <div style="width:70px;font-size:12px;color:var(--text-muted);flex-shrink:0;">其他区</div>
+              <div style="flex:1;height:16px;background:#0A1520;border-radius:4px;overflow:hidden;"><div style="height:100%;width:25%;background:linear-gradient(90deg,#9B59B6,#8E44AD);border-radius:4px;"></div></div>
+              <div style="width:40px;font-size:11px;color:#fff;text-align:right;">148块</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 地块列表 -->
+  <div class="card">
+    <div class="card-title">📋 地块列表<div class="subtitle">今日重点监控地块</div></div>
+    <div class="card-body overflow-y">
+      <div class="farmland-list">
+        <div class="farmland-item selected">
+          <div class="farm-icon rice">🌾</div>
+          <div class="farm-info">
+            <div class="farm-name">林亭口T-089</div>
+            <div class="farm-meta">宝坻区 · 328亩 · 津原89 · 干旱预警</div>
+          </div>
+          <div class="farm-score"><div class="farm-score-val" style="color:#E74C3C;">58</div><div class="farm-score-label">健康分</div></div>
+        </div>
+        <div class="farmland-item">
+          <div class="farm-icon rice">🌾</div>
+          <div class="farm-info">
+            <div class="farm-name">七里海J-042</div>
+            <div class="farm-meta">宁河区 · 420亩 · 津原89 · 稻飞虱</div>
+          </div>
+          <div class="farm-score"><div class="farm-score-val" style="color:#F5A623;">66</div><div class="farm-score-label">健康分</div></div>
+        </div>
+        <div class="farmland-item">
+          <div class="farm-icon rice">🌾</div>
+          <div class="farm-info">
+            <div class="farm-name">黄庄H-018</div>
+            <div class="farm-meta">宝坻区 · 215亩 · 津原E28 · 正常</div>
+          </div>
+          <div class="farm-score"><div class="farm-score-val">82</div><div class="farm-score-label">健康分</div></div>
+        </div>
+        <div class="farmland-item">
+          <div class="farm-icon wheat">🌾</div>
+          <div class="farm-info">
+            <div class="farm-name">双塘G-117</div>
+            <div class="farm-meta">静海区 · 180亩 · 小麦 · 缺氮</div>
+          </div>
+          <div class="farm-score"><div class="farm-score-val" style="color:#F5A623;">71</div><div class="farm-score-label">健康分</div></div>
+        </div>
+        <div class="farmland-item">
+          <div class="farm-icon vegetable">🥬</div>
+          <div class="farm-info">
+            <div class="farm-name">崔黄口W-203</div>
+            <div class="farm-meta">武清区 · 98亩 · 蔬菜 · 正常</div>
+          </div>
+          <div class="farm-score"><div class="farm-score-val">88</div><div class="farm-score-label">健康分</div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 用户管理 -->
+  <div class="card">
+    <div class="card-title">👥 用户与权限<div class="subtitle">全域用户 1,247 人</div></div>
+    <div class="card-body overflow-y">
+      <table class="user-table">
+        <thead>
+          <tr><th>姓名</th><th>角色</th><th>区镇</th><th>关联地块</th><th>状态</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>张建设</td><td><span class="role-badge farmer">农户</span></td><td>宝坻林亭口</td><td>T-089</td><td><span class="status-dot online"></span>在线</td></tr>
+          <tr><td>李春华</td><td><span class="role-badge farmer">农户</span></td><td>宁河七里海</td><td>J-042</td><td><span class="status-dot online"></span>在线</td></tr>
+          <tr><td>王建国</td><td><span class="role-badge tech">技术员</span></td><td>宝坻区</td><td>—</td><td><span class="status-dot online"></span>在线</td></tr>
+          <tr><td>赵志刚</td><td><span class="role-badge admin">管理员</span></td><td>市农业局</td><td>全域</td><td><span class="status-dot online"></span>在线</td></tr>
+          <tr><td>孙秀英</td><td><span class="role-badge farmer">农户</span></td><td>武清崔黄口</td><td>W-203</td><td><span class="status-dot offline"></span>离线</td></tr>
+          <tr><td>周明远</td><td><span class="role-badge gov">政府</span></td><td>市农业局</td><td>全域</td><td><span class="status-dot online"></span>在线</td></tr>
+        </tbody>
+      </table>
+      <button class="btn btn-primary" style="width:100%;margin-top:12px;">➕ 新增用户</button>
+    </div>
+  </div>
+
+  <!-- ===== 天空地三源对比 ===== -->
+  <div class="card card-full">
+    <div class="card-title">🛰️ 天空地三源数据同屏对比<div class="subtitle">地块：林亭口T-089 · 宏观-中观-微观三级验证</div></div>
+    <div class="card-body">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;">
+        <div style="display:flex;gap:8px;align-items:center;">
+          <select style="background:#162B47;border:1px solid #2A4F7C;color:#E8F0F8;padding:6px 12px;border-radius:6px;font-size:12px;">
+            <option>宝坻林亭口T-089</option>
+            <option>宁河七里海J-042</option>
+          </select>
+          <select style="background:#162B47;border:1px solid #2A4F7C;color:#E8F0F8;padding:6px 12px;border-radius:6px;font-size:12px;">
+            <option>2026年6月18日</option>
+            <option>2026年6月10日</option>
+          </select>
+        </div>
+        <div style="display:flex;gap:8px;">
+          <button class="btn" style="font-size:12px;">↔ 历史对比</button>
+          <button class="btn btn-primary" style="font-size:12px;">📡 实时视频</button>
+        </div>
+      </div>
+      <div class="triple-compare">
+        <div class="triple-panel">
+          <div class="triple-header">
+            <span>🛰️ 卫星遥感</span>
+            <span style="font-size:10px;">哨兵2 · 分辨率10m</span>
+          </div>
+          <div class="triple-img">
+            <!-- SVG模拟卫星影像 -->
+            <svg width="100%" height="120" viewBox="0 0 300 120">
+              <defs>
+                <linearGradient id="satGrad" x1="0" y1="0" x2="1" y2="1">
+                  <stop offset="0%" stop-color="#1a3a1a"/>
+                  <stop offset="30%" stop-color="#2d6b2d"/>
+                  <stop offset="50%" stop-color="#3d8b3d"/>
+                  <stop offset="70%" stop-color="#2d6b2d"/>
+                  <stop offset="100%" stop-color="#1a3a1a"/>
+                </linearGradient>
+              </defs>
+              <rect width="300" height="120" fill="url(#satGrad)"/>
+              <rect x="30" y="20" width="80" height="60" fill="#4A9B4A" rx="3" opacity="0.7"/>
+              <rect x="120" y="30" width="70" height="50" fill="#3D8B3D" rx="3" opacity="0.6"/>
+              <rect x="200" y="25" width="60" height="55" fill="#5DAF5D" rx="3" opacity="0.5"/>
+              <!-- 异常标注 -->
+              <circle cx="70" cy="45" r="12" fill="none" stroke="#E74C3C" stroke-width="2" stroke-dasharray="3,2"/>
+              <text x="70" y="38" font-size="9" fill="#E74C3C" text-anchor="middle">NDVI↓</text>
+            </svg>
+          </div>
+          <div class="triple-footer">
+            <div>NDVI均值: <strong style="color:#F5A623;">0.31</strong> ⚠️ 异常偏低</div>
+            <div>作物类型: 水稻 | 覆盖: 98%</div>
+          </div>
+        </div>
+        <div class="triple-panel">
+          <div class="triple-header">
+            <span>🚁 无人机多光谱</span>
+            <span style="font-size:10px;">分辨率5cm</span>
+          </div>
+          <div class="triple-img">
+            <svg width="100%" height="120" viewBox="0 0 300 120">
+              <defs>
+                <radialGradient id="droGrad">
+                  <stop offset="0%" stop-color="#4A9B4A"/>
+                  <stop offset="100%" stop-color="#2d6b2d"/>
+                </radialGradient>
+              </defs>
+              <rect width="300" height="120" fill="#1d3d1d"/>
+              <ellipse cx="150" cy="60" rx="130" ry="50" fill="url(#droGrad)" opacity="0.8"/>
+              <!-- 异常斑块 -->
+              <ellipse cx="100" cy="50" rx="20" ry="15" fill="#8B4513" opacity="0.6"/>
+              <ellipse cx="190" cy="70" rx="15" ry="12" fill="#8B4513" opacity="0.5"/>
+              <ellipse cx="150" cy="45" rx="25" ry="18" fill="#5D8A5D" opacity="0.7"/>
+              <!-- 检测框 -->
+              <rect x="80" y="35" width="40" height="30" fill="none" stroke="#E74C3C" stroke-width="2" stroke-dasharray="4,2"/>
+              <text x="100" y="33" font-size="9" fill="#E74C3C" text-anchor="middle">干旱斑块</text>
+            </svg>
+          </div>
+          <div class="triple-footer">
+            <div>NDVI: <strong style="color:#E74C3C;">0.29</strong> | 分辨率5cm</div>
+            <div>异常区: 2处(干旱+缺氮) | 已标定</div>
+          </div>
+        </div>
+        <div class="triple-panel">
+          <div class="triple-header">
+            <span>📡 地面视频站</span>
+            <span style="font-size:10px;">VIP-Site-017 · 实时</span>
+          </div>
+          <div class="triple-img">
+            <svg width="100%" height="120" viewBox="0 0 300 120">
+              <rect width="300" height="120" fill="#0d1f0d"/>
+              <!-- 模拟水稻行 -->
+              <g stroke="#3D7A3D" stroke-width="2" opacity="0.6">
+                <line x1="0" y1="20" x2="300" y2="20"/>
+                <line x1="0" y1="40" x2="300" y2="40"/>
+                <line x1="0" y1="60" x2="300" y2="60"/>
+                <line x1="0" y1="80" x2="300" y2="80"/>
+                <line x1="0" y1="100" x2="300" y2="100"/>
+              </g>
+              <text x="150" y="65" font-size="11" fill="#5DAF5D" text-anchor="middle" opacity="0.7">林亭口T-089 实时画面</text>
+              <text x="150" y="80" font-size="10" fill="#3D7A3D" text-anchor="middle">🌾 水稻长势实景</text>
+              <!-- AI检测框 -->
+              <rect x="40" y="35" width="60" height="40" fill="none" stroke="#F5A623" stroke-width="2"/>
+              <text x="70" y="32" font-size="9" fill="#F5A623" text-anchor="middle">稻瘟病?</text>
+            </svg>
+          </div>
+          <div class="triple-footer">
+            <div>实时 | 72站可调取 | 云台PTZ</div>
+            <div>📹 VIP-Site-017 在线 | 🔴 AI可疑</div>
+          </div>
+        </div>
+      </div>
+      <div style="margin-top:14px;padding:12px;background:rgba(0,212,170,0.06);border:1px solid rgba(0,212,170,0.2);border-radius:8px;">
+        <div style="font-size:12px;color:#00D4AA;font-weight:600;margin-bottom:6px;">🤖 AI综合研判结论</div>
+        <div style="font-size:12px;color:#7A9BB8;line-height:1.8;">
+          三源数据交叉验证：该地块NDVI均值0.31，显著低于正常水平（0.72）。卫星+无人机均检测到局部黄褐斑块，地面视频站AI辅助标注疑似稻瘟病初期症状。综合判断：<strong style="color:#F5A623;">土壤干旱胁迫为主因，建议立即执行补充灌溉（20L/亩），并密切关注是否出现典型稻瘟病病斑，若确诊立即启动防治。</strong>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 站点分布 -->
+  <div class="card">
+    <div class="card-title">📡 72站点分布<div class="subtitle">全域视频监测网络</div></div>
+    <div class="card-body overflow-y">
+      <div class="site-grid">
+        <div class="site-item"><div class="site-marker online">📡</div><div class="site-info"><div class="site-name">VIP-宝坻-017</div><div class="site-location">林亭口镇 | 宝坻区</div></div><span class="sensor-status" style="color:#00D4AA;">在线</span></div>
+        <div class="site-item"><div class="site-marker online">📡</div><div class="site-info"><div class="site-name">VIP-宝坻-018</div><div class="site-location">黄庄镇 | 宝坻区</div></div><span class="sensor-status" style="color:#00D4AA;">在线</span></div>
+        <div class="site-item"><div class="site-marker online">📡</div><div class="site-info"><div class="site-name">VIP-宁河-042</div><div class="site-location">七里海镇 | 宁河区</div></div><span class="sensor-status" style="color:#00D4AA;">在线</span></div>
+        <div class="site-item"><div class="site-marker online">📡</div><div class="site-info"><div class="site-name">VIP-宁河-043</div><div class="site-location">苗庄镇 | 宁河区</div></div><span class="sensor-status" style="color:#00D4AA;">在线</span></div>
+        <div class="site-item"><div class="site-marker online">📡</div><div class="site-info"><div class="site-name">VIP-静海-071</div><div class="site-location">双塘镇 | 静海区</div></div><span class="sensor-status" style="color:#00D4AA;">在线</span></div>
+        <div class="site-item"><div class="site-marker offline">📡</div><div class="site-info"><div class="site-name">VIP-武清-089</div><div class="site-location">崔黄口镇 | 武清区</div></div><span class="sensor-status" style="color:#E74C3C;">离线</span></div>
+        <div class="site-item"><div class="site-marker online">📡</div><div class="site-info"><div class="site-name">VIP-蓟州-103</div><div class="site-location">上仓镇 | 蓟州区</div></div><span class="sensor-status" style="color:#00D4AA;">在线</span></div>
+        <div class="site-item"><div class="site-marker online">📡</div><div class="site-info"><div class="site-name">VIP-西青-112</div><div class="site-location">辛口镇 | 西青区</div></div><span class="sensor-status" style="color:#00D4AA;">在线</span></div>
+      </div>
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-top:12px;">
+        <div style="font-size:11px;color:var(--text-muted);">
+          <span style="color:#00D4AA;">●</span> 在线69站
+          <span style="color:#E74C3C;margin-left:8px;">●</span> 离线3站
+          <span style="color:#4A90D9;margin-left:8px;">●</span> 维护0站
+        </div>
+        <button class="btn" style="font-size:11px;padding:4px 12px;">查看全部 →</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 传感器数据 -->
+  <div class="card">
+    <div class="card-title">📊 传感器数据流<div class="subtitle">VIP-Site-017 · 实时</div></div>
+    <div class="card-body overflow-y">
+      <div class="sensor-list">
+        <div class="sensor-item">
+          <div class="sensor-icon">💧</div>
+          <div class="sensor-body">
+            <div class="sensor-name">土壤含水量</div>
+            <div class="sensor-value">0–10cm: 32.4% | 20–40cm: 28.6%</div>
+          </div>
+          <div class="sensor-status"><span class="online-dot"></span>实时</div>
+        </div>
+        <div class="sensor-item">
+          <div class="sensor-icon">🌡️</div>
+          <div class="sensor-body">
+            <div class="sensor-name">土壤温度</div>
+            <div class="sensor-value">10cm: 26.3°C | 40cm: 22.8°C</div>
+          </div>
+          <div class="sensor-status"><span class="online-dot"></span>实时</div>
+        </div>
+        <div class="sensor-item">
+          <div class="sensor-icon">⚡</div>
+          <div class="sensor-body">
+            <div class="sensor-name">电导率EC</div>
+            <div class="sensor-value">0.42 dS/m (正常范围)</div>
+          </div>
+          <div class="sensor-status"><span class="online-dot"></span>实时</div>
+        </div>
+        <div class="sensor-item">
+          <div class="sensor-icon">🌤️</div>
+          <div class="sensor-body">
+            <div class="sensor-name">气温/湿度</div>
+            <div class="sensor-value">28°C / 62%RH | 风速3.2m/s</div>
+          </div>
+          <div class="sensor-status"><span class="online-dot"></span>实时</div>
+        </div>
+        <div class="sensor-item">
+          <div class="sensor-icon">☀️</div>
+          <div class="sensor-body">
+            <div class="sensor-name">辐射传感器</div>
+            <div class="sensor-value">786 W/m² | 日照时长: 6.2h</div>
+          </div>
+          <div class="sensor-status"><span class="online-dot"></span>实时</div>
+        </div>
+        <div class="sensor-item">
+          <div class="sensor-icon">🔋</div>
+          <div class="sensor-body">
+            <div class="sensor-name">站点电量</div>
+            <div class="sensor-value">太阳能供电 | 电池 87%</div>
+          </div>
+          <div class="sensor-status" style="color:#00D4AA;">良好</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+// 地块悬浮提示
+document.querySelectorAll('.farmland-poly').forEach(poly => {
+  poly.addEventListener('mouseenter', () => {
+    document.getElementById('mapTooltip').style.display = 'block';
+  });
+  poly.addEventListener('mouseleave', () => {
+    document.getElementById('mapTooltip').style.display = 'none';
+  });
+});
+
+// 地块选择
+document.querySelectorAll('.farmland-item').forEach(item => {
+  item.addEventListener('click', () => {
+    document.querySelectorAll('.farmland-item').forEach(i => i.classList.remove('selected'));
+    item.classList.add('selected');
+  });
+});
+
+// Tab切换
+document.querySelectorAll('.tab-btn').forEach(btn => {
+  btn.addEventListener('click', function() {
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+    this.classList.add('active');
+  });
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,802 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>★模块17 运保中心 - TSADS 2027</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { font-family: 'Microsoft YaHei', 'PingFang SC', sans-serif; background: #0D1B2A; color: #fff; height: 100vh; overflow: hidden; display: flex; flex-direction: column; }
+
+  /* 顶部导航 */
+  .header { background: linear-gradient(90deg,#0D1B2A 0%,#1A3A5C 50%,#0D1B2A 100%); border-bottom: 1px solid rgba(74,144,217,0.4); padding: 10px 20px; display: flex; align-items: center; justify-content: space-between; flex-shrink: 0; }
+  .logo { font-size: 17px; font-weight: bold; color: #4A90D9; letter-spacing: 2px; }
+  .module-badge { background: linear-gradient(135deg,#1A3A5C,#2A5A8C); border: 1px solid #4A90D9; color: #4A90D9; font-size: 12px; padding: 3px 10px; border-radius: 4px; }
+  .module-title { font-size: 15px; color: #E0EAF5; border-left: 3px solid #4A90D9; padding-left: 10px; margin-left: 10px; }
+  .header-kpi { display: flex; gap: 24px; align-items: center; }
+  .kpi-item { text-align: center; }
+  .kpi-num { font-size: 22px; font-weight: bold; font-family: 'DIN',monospace; }
+  .kpi-num.green { color: #27AE60; }
+  .kpi-num.red { color: #E74C3C; }
+  .kpi-num.orange { color: #FF9933; }
+  .kpi-num.blue { color: #4A90D9; }
+  .kpi-label { font-size: 10px; color: #7A9BBF; margin-top: 1px; }
+  .kpi-divider { width: 1px; height: 36px; background: rgba(74,144,217,0.3); }
+  .time-display { font-size: 11px; color: #4A7A9B; }
+
+  /* 主体布局 */
+  .body { display: flex; flex: 1; overflow: hidden; }
+
+  /* 左侧导航 */
+  .side-nav { width: 180px; background: rgba(10,18,28,0.98); border-right: 1px solid rgba(74,144,217,0.2); padding: 16px 10px; flex-shrink: 0; }
+  .nav-group-title { font-size: 10px; color: #4A7A9B; letter-spacing: 1px; margin: 12px 0 6px 6px; text-transform: uppercase; }
+  .nav-item { display: flex; align-items: center; gap: 8px; padding: 9px 12px; border-radius: 6px; cursor: pointer; font-size: 12px; color: #8AACC8; transition: all 0.2s; margin-bottom: 2px; }
+  .nav-item:hover { background: rgba(74,144,217,0.1); color: #C0D8F0; }
+  .nav-item.active { background: rgba(74,144,217,0.2); color: #4A90D9; border-left: 3px solid #4A90D9; }
+  .nav-item .nav-icon { font-size: 14px; width: 18px; text-align: center; }
+  .nav-badge { margin-left: auto; background: rgba(231,76,60,0.8); color: #fff; font-size: 9px; padding: 1px 5px; border-radius: 8px; }
+  .nav-badge.orange { background: rgba(255,153,51,0.8); }
+
+  /* 内容区 */
+  .content { flex: 1; overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 14px; }
+
+  /* 卡片基础样式 */
+  .card { background: rgba(255,255,255,0.03); border: 1px solid rgba(74,144,217,0.2); border-radius: 10px; padding: 14px 16px; }
+  .card-title { font-size: 13px; font-weight: bold; color: #E0EAF5; margin-bottom: 12px; display: flex; align-items: center; gap: 8px; padding-bottom: 10px; border-bottom: 1px solid rgba(74,144,217,0.15); }
+  .card-title::before { content: ''; width: 3px; height: 14px; background: #4A90D9; border-radius: 2px; flex-shrink: 0; }
+  .card-title .title-action { margin-left: auto; font-size: 11px; color: #4A90D9; cursor: pointer; font-weight: normal; background: rgba(74,144,217,0.12); border: 1px solid rgba(74,144,217,0.3); padding: 3px 10px; border-radius: 4px; }
+
+  /* 顶部统计行 */
+  .stats-row { display: grid; grid-template-columns: repeat(6, 1fr); gap: 10px; }
+  .stat-card { background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08); border-radius: 8px; padding: 12px; text-align: center; position: relative; overflow: hidden; transition: all 0.2s; }
+  .stat-card:hover { border-color: rgba(74,144,217,0.4); }
+  .stat-card::after { content: ''; position: absolute; bottom: 0; left: 0; right: 0; height: 2px; }
+  .stat-card.s-green::after { background: #27AE60; }
+  .stat-card.s-red::after { background: #E74C3C; }
+  .stat-card.s-orange::after { background: #FF9933; }
+  .stat-card.s-blue::after { background: #4A90D9; }
+  .stat-card.s-teal::after { background: #1ABC9C; }
+  .stat-card.s-purple::after { background: #9B59B6; }
+  .stat-num { font-size: 28px; font-weight: bold; font-family: 'DIN',monospace; line-height: 1.1; }
+  .stat-label { font-size: 10px; color: #7A9BBF; margin-top: 4px; }
+  .stat-sub { font-size: 10px; margin-top: 3px; }
+
+  /* 中部两列布局 */
+  .mid-row { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .mid-row.three { grid-template-columns: 1fr 1fr 1fr; }
+
+  /* 设备状态表格 */
+  .device-table { width: 100%; border-collapse: collapse; }
+  .device-table th { font-size: 11px; color: #4A90D9; padding: 7px 10px; background: rgba(74,144,217,0.08); border-bottom: 1px solid rgba(74,144,217,0.2); text-align: left; white-space: nowrap; }
+  .device-table td { font-size: 11px; padding: 8px 10px; border-bottom: 1px solid rgba(255,255,255,0.04); color: #C0D4E8; vertical-align: middle; }
+  .device-table tr:hover td { background: rgba(74,144,217,0.06); }
+  .device-table tr:last-child td { border-bottom: none; }
+
+  /* 状态标签 */
+  .badge { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 10px; font-size: 10px; white-space: nowrap; }
+  .badge-online { background: rgba(39,174,96,0.15); color: #27AE60; border: 1px solid rgba(39,174,96,0.35); }
+  .badge-offline { background: rgba(231,76,60,0.15); color: #E74C3C; border: 1px solid rgba(231,76,60,0.35); }
+  .badge-warning { background: rgba(255,153,51,0.15); color: #FF9933; border: 1px solid rgba(255,153,51,0.35); }
+  .badge-maint { background: rgba(74,144,217,0.15); color: #4A90D9; border: 1px solid rgba(74,144,217,0.3); }
+  .badge-dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+  .badge-dot.blink { animation: blink 1.5s ease-in-out infinite; }
+  @keyframes blink { 0%,100%{opacity:1} 50%{opacity:0.2} }
+
+  /* 进度条 */
+  .prog-bar { height: 5px; border-radius: 3px; background: rgba(255,255,255,0.08); overflow: hidden; }
+  .prog-fill { height: 100%; border-radius: 3px; }
+  .p-green { background: linear-gradient(90deg,#27AE60,#52BE80); }
+  .p-orange { background: linear-gradient(90deg,#FF9933,#FFB84D); }
+  .p-red { background: linear-gradient(90deg,#E74C3C,#FF7B6B); }
+  .p-blue { background: linear-gradient(90deg,#4A90D9,#87CEEB); }
+  .p-teal { background: linear-gradient(90deg,#1ABC9C,#48D1C0); }
+
+  /* 信号强度 */
+  .signal { display: flex; align-items: flex-end; gap: 2px; height: 14px; }
+  .signal-bar { width: 3px; border-radius: 1px; }
+  .signal-bar.on { opacity: 1; }
+  .signal-bar.off { opacity: 0.2; }
+
+  /* 运维计划时间轴 */
+  .timeline-plan { display: flex; flex-direction: column; gap: 0; }
+  .plan-item { display: flex; gap: 12px; padding: 10px 0; border-bottom: 1px solid rgba(255,255,255,0.05); position: relative; }
+  .plan-item:last-child { border-bottom: none; }
+  .plan-timeline { display: flex; flex-direction: column; align-items: center; width: 40px; flex-shrink: 0; }
+  .plan-dot { width: 12px; height: 12px; border-radius: 50%; border: 2px solid; flex-shrink: 0; }
+  .plan-line { width: 2px; flex: 1; background: rgba(74,144,217,0.15); margin-top: 4px; }
+  .plan-content { flex: 1; }
+  .plan-title { font-size: 12px; font-weight: bold; color: #E0EAF5; margin-bottom: 3px; display: flex; align-items: center; gap: 8px; }
+  .plan-time { font-size: 10px; color: #7A9BBF; }
+  .plan-items { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+  .plan-tag { font-size: 10px; background: rgba(74,144,217,0.1); border: 1px solid rgba(74,144,217,0.25); color: #A0C4E8; padding: 1px 7px; border-radius: 3px; }
+
+  /* 故障预警 */
+  .alert-list { display: flex; flex-direction: column; gap: 6px; }
+  .alert-row { display: flex; gap: 10px; align-items: flex-start; padding: 8px 10px; border-radius: 6px; border: 1px solid; }
+  .alert-row.red { background: rgba(231,76,60,0.08); border-color: rgba(231,76,60,0.35); }
+  .alert-row.orange { background: rgba(255,153,51,0.08); border-color: rgba(255,153,51,0.3); }
+  .alert-row.yellow { background: rgba(255,215,0,0.06); border-color: rgba(255,215,0,0.25); }
+  .alert-row.blue { background: rgba(74,144,217,0.08); border-color: rgba(74,144,217,0.25); }
+  .alert-icon { font-size: 16px; flex-shrink: 0; margin-top: 1px; }
+  .alert-content { flex: 1; }
+  .alert-title { font-size: 12px; font-weight: bold; color: #E0EAF5; margin-bottom: 2px; }
+  .alert-desc { font-size: 10px; color: #8AACC8; line-height: 1.5; }
+  .alert-time { font-size: 10px; color: #5A7A9A; margin-top: 2px; }
+  .alert-actions { display: flex; gap: 6px; margin-top: 4px; }
+  .alert-btn { font-size: 10px; padding: 2px 8px; border-radius: 3px; cursor: pointer; border: 1px solid; }
+  .alert-btn.primary { background: rgba(74,144,217,0.2); border-color: rgba(74,144,217,0.5); color: #87CEEB; }
+  .alert-btn.danger { background: rgba(231,76,60,0.2); border-color: rgba(231,76,60,0.5); color: #FF8080; }
+
+  /* 统计图表（SVG内联） */
+  .chart-area { background: rgba(255,255,255,0.02); border-radius: 6px; padding: 8px; }
+
+  /* 人员考核表 */
+  .rank-list { display: flex; flex-direction: column; gap: 6px; }
+  .rank-item { display: flex; align-items: center; gap: 10px; padding: 7px 10px; background: rgba(255,255,255,0.03); border-radius: 6px; border: 1px solid rgba(255,255,255,0.06); }
+  .rank-num { width: 20px; height: 20px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: bold; flex-shrink: 0; }
+  .rank-1 { background: #FFD700; color: #000; }
+  .rank-2 { background: #C0C0C0; color: #000; }
+  .rank-3 { background: #CD7F32; color: #fff; }
+  .rank-n { background: rgba(74,144,217,0.15); color: #4A90D9; border: 1px solid rgba(74,144,217,0.3); }
+  .rank-name { font-size: 12px; color: #C0D4E8; flex: 1; }
+  .rank-stat { font-size: 11px; color: #7A9BBF; white-space: nowrap; }
+  .rank-score { font-size: 14px; font-weight: bold; color: #27AE60; min-width: 40px; text-align: right; }
+
+  /* 设备地图（简化SVG） */
+  .device-map { background: rgba(10,18,28,0.6); border-radius: 6px; overflow: hidden; }
+
+  /* 在线率圆形 */
+  .rate-circle { position: relative; display: inline-flex; align-items: center; justify-content: center; }
+
+  /* 区域统计条 */
+  .region-bar { display: flex; align-items: center; gap: 8px; margin-bottom: 7px; }
+  .region-name { font-size: 11px; color: #A0C4E8; width: 55px; flex-shrink: 0; }
+  .region-prog { flex: 1; height: 8px; background: rgba(255,255,255,0.08); border-radius: 4px; overflow: hidden; }
+  .region-fill { height: 100%; border-radius: 4px; }
+  .region-val { font-size: 11px; color: #7A9BBF; width: 35px; text-align: right; flex-shrink: 0; }
+
+  /* 备件统计 */
+  .spare-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .spare-item { background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.07); border-radius: 6px; padding: 10px; }
+  .spare-name { font-size: 11px; color: #A0C4E8; margin-bottom: 4px; }
+  .spare-num { font-size: 18px; font-weight: bold; font-family: 'DIN',monospace; color: #4A90D9; }
+  .spare-unit { font-size: 10px; color: #5A7A9A; margin-left: 3px; }
+
+  /* 底部状态栏 */
+  .status-bar { background: rgba(10,18,28,0.95); border-top: 1px solid rgba(74,144,217,0.2); padding: 6px 20px; display: flex; align-items: center; justify-content: space-between; font-size: 10px; color: #4A7A9B; flex-shrink: 0; }
+  .status-dot { width: 6px; height: 6px; border-radius: 50%; background: #27AE60; display: inline-block; margin-right: 4px; animation: blink 1.5s ease-in-out infinite; }
+</style>
+</head>
+<body>
+
+<!-- 顶部导航 -->
+<div class="header">
+  <div style="display:flex;align-items:center;gap:12px;">
+    <div class="logo">TSADS 2027</div>
+    <div class="module-badge">★ 特色功能</div>
+    <div class="module-title">模块17 · 运保中心</div>
+  </div>
+  <div class="header-kpi">
+    <div class="kpi-item">
+      <div class="kpi-num green">98.6<span style="font-size:14px">%</span></div>
+      <div class="kpi-label">设备完好率</div>
+    </div>
+    <div class="kpi-divider"></div>
+    <div class="kpi-item">
+      <div class="kpi-num blue">72</div>
+      <div class="kpi-label">设备总数</div>
+    </div>
+    <div class="kpi-item">
+      <div class="kpi-num green">69</div>
+      <div class="kpi-label">在线</div>
+    </div>
+    <div class="kpi-item">
+      <div class="kpi-num red">2</div>
+      <div class="kpi-label">离线告警</div>
+    </div>
+    <div class="kpi-item">
+      <div class="kpi-num orange">1</div>
+      <div class="kpi-label">维护中</div>
+    </div>
+    <div class="kpi-divider"></div>
+    <div class="kpi-item">
+      <div class="kpi-num blue">4</div>
+      <div class="kpi-label">本月运维</div>
+    </div>
+    <div class="kpi-item">
+      <div class="kpi-num green">92<span style="font-size:14px">%</span></div>
+      <div class="kpi-label">本季完成率</div>
+    </div>
+    <div class="kpi-divider"></div>
+    <div class="time-display">2026-04-24 14:00:22</div>
+  </div>
+</div>
+
+<div class="body">
+  <!-- 左侧导航 -->
+  <div class="side-nav">
+    <div class="nav-group-title">运维管理</div>
+    <div class="nav-item active">
+      <span class="nav-icon">📊</span> 运维概览
+    </div>
+    <div class="nav-item">
+      <span class="nav-icon">📋</span> 设备档案
+    </div>
+    <div class="nav-item">
+      <span class="nav-icon">🖥️</span> 实时监控
+    </div>
+    <div class="nav-item">
+      <span class="nav-icon">📅</span> 运维计划
+    </div>
+    <div class="nav-group-title">故障管理</div>
+    <div class="nav-item">
+      <span class="nav-icon">🔔</span> 故障预警
+      <span class="nav-badge">5</span>
+    </div>
+    <div class="nav-item">
+      <span class="nav-icon">🔧</span> 运维工单
+      <span class="nav-badge orange">3</span>
+    </div>
+    <div class="nav-item">
+      <span class="nav-icon">📝</span> 运维记录
+    </div>
+    <div class="nav-group-title">统计分析</div>
+    <div class="nav-item">
+      <span class="nav-icon">📈</span> 统计报表
+    </div>
+    <div class="nav-item">
+      <span class="nav-icon">📦</span> 备件管理
+    </div>
+    <div class="nav-item">
+      <span class="nav-icon">👷</span> 人员考核
+    </div>
+    <div class="nav-group-title">移动端</div>
+    <div class="nav-item">
+      <span class="nav-icon">📱</span> 运维APP
+    </div>
+  </div>
+
+  <!-- 主内容区 -->
+  <div class="content">
+
+    <!-- 第一行：顶部6大KPI统计 -->
+    <div class="stats-row">
+      <div class="stat-card s-green">
+        <div class="stat-num" style="color:#27AE60;">69</div>
+        <div class="stat-label">设备在线</div>
+        <div class="stat-sub" style="color:#27AE60;">在线率 95.8%</div>
+      </div>
+      <div class="stat-card s-red">
+        <div class="stat-num" style="color:#E74C3C;">2</div>
+        <div class="stat-label">离线告警</div>
+        <div class="stat-sub" style="color:#E74C3C;">超30min未响应</div>
+      </div>
+      <div class="stat-card s-orange">
+        <div class="stat-num" style="color:#FF9933;">1</div>
+        <div class="stat-label">维护中</div>
+        <div class="stat-sub" style="color:#FF9933;">宝坻站-22</div>
+      </div>
+      <div class="stat-card s-blue">
+        <div class="stat-num" style="color:#4A90D9;">4</div>
+        <div class="stat-label">本月完成运维</div>
+        <div class="stat-sub" style="color:#4A90D9;">计划6次 完成率67%</div>
+      </div>
+      <div class="stat-card s-teal">
+        <div class="stat-num" style="color:#1ABC9C;">28</div>
+        <div class="stat-label">本季度运维次数</div>
+        <div class="stat-sub" style="color:#1ABC9C;">完成率 92%</div>
+      </div>
+      <div class="stat-card s-purple">
+        <div class="stat-num" style="color:#9B59B6;">5</div>
+        <div class="stat-label">待处理工单</div>
+        <div class="stat-sub" style="color:#FF9933;">3紧急 2一般</div>
+      </div>
+    </div>
+
+    <!-- 第二行：设备实时状态表 + 故障预警 -->
+    <div class="mid-row">
+
+      <!-- 设备实时状态表 -->
+      <div class="card">
+        <div class="card-title">
+          🖥️ 设备实时运行状态
+          <span class="title-action">查看全部 72台 →</span>
+        </div>
+        <table class="device-table">
+          <thead>
+            <tr>
+              <th>设备编号</th>
+              <th>站点名称</th>
+              <th>状态</th>
+              <th>电量</th>
+              <th>信号</th>
+              <th>最近上报</th>
+              <th>操作</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><span style="color:#4A90D9;font-size:10px;">VIP-Site-001</span></td>
+              <td>大港站-01</td>
+              <td><span class="badge badge-online"><span class="badge-dot blink"></span>在线</span></td>
+              <td>
+                <div style="display:flex;align-items:center;gap:5px;">
+                  <div class="prog-bar" style="width:50px;"><div class="prog-fill p-green" style="width:87%;"></div></div>
+                  <span style="font-size:10px;color:#27AE60;">87%</span>
+                </div>
+              </td>
+              <td>
+                <div class="signal">
+                  <div class="signal-bar on" style="height:4px;background:#27AE60;"></div>
+                  <div class="signal-bar on" style="height:7px;background:#27AE60;"></div>
+                  <div class="signal-bar on" style="height:10px;background:#27AE60;"></div>
+                  <div class="signal-bar on" style="height:13px;background:#27AE60;"></div>
+                </div>
+              </td>
+              <td style="color:#5A7A9A;font-size:10px;">11:20:05</td>
+              <td><span style="color:#4A90D9;font-size:10px;cursor:pointer;">📹 调取</span></td>
+            </tr>
+            <tr>
+              <td><span style="color:#4A90D9;font-size:10px;">VIP-Site-008</span></td>
+              <td>静海站-08</td>
+              <td><span class="badge badge-online"><span class="badge-dot blink"></span>在线</span></td>
+              <td>
+                <div style="display:flex;align-items:center;gap:5px;">
+                  <div class="prog-bar" style="width:50px;"><div class="prog-fill p-orange" style="width:23%;"></div></div>
+                  <span style="font-size:10px;color:#FF9933;">⚠ 23%</span>
+                </div>
+              </td>
+              <td>
+                <div class="signal">
+                  <div class="signal-bar on" style="height:4px;background:#27AE60;"></div>
+                  <div class="signal-bar on" style="height:7px;background:#27AE60;"></div>
+                  <div class="signal-bar on" style="height:10px;background:#27AE60;"></div>
+                  <div class="signal-bar off" style="height:13px;background:#555;"></div>
+                </div>
+              </td>
+              <td style="color:#5A7A9A;font-size:10px;">11:20:12</td>
+              <td><span style="color:#FF9933;font-size:10px;cursor:pointer;">🔔 预警</span></td>
+            </tr>
+            <tr style="background:rgba(231,76,60,0.04);">
+              <td><span style="color:#E74C3C;font-size:10px;">VIP-Site-022</span></td>
+              <td>宝坻站-22</td>
+              <td><span class="badge badge-offline"><span class="badge-dot"></span>离线</span></td>
+              <td>
+                <div style="display:flex;align-items:center;gap:5px;">
+                  <div class="prog-bar" style="width:50px;"><div class="prog-fill p-red" style="width:8%;"></div></div>
+                  <span style="font-size:10px;color:#E74C3C;">8%</span>
+                </div>
+              </td>
+              <td>
+                <div class="signal">
+                  <div class="signal-bar off" style="height:4px;background:#555;"></div>
+                  <div class="signal-bar off" style="height:7px;background:#555;"></div>
+                  <div class="signal-bar off" style="height:10px;background:#555;"></div>
+                  <div class="signal-bar off" style="height:13px;background:#555;"></div>
+                </div>
+              </td>
+              <td style="color:#E74C3C;font-size:10px;">09:48:30</td>
+              <td><span style="color:#E74C3C;font-size:10px;cursor:pointer;">🔧 报修</span></td>
+            </tr>
+            <tr style="background:rgba(231,76,60,0.04);">
+              <td><span style="color:#E74C3C;font-size:10px;">VIP-Site-037</span></td>
+              <td>宁河站-37</td>
+              <td><span class="badge badge-offline"><span class="badge-dot"></span>离线</span></td>
+              <td>
+                <div style="display:flex;align-items:center;gap:5px;">
+                  <div class="prog-bar" style="width:50px;"><div class="prog-fill p-red" style="width:12%;"></div></div>
+                  <span style="font-size:10px;color:#E74C3C;">12%</span>
+                </div>
+              </td>
+              <td>
+                <div class="signal">
+                  <div class="signal-bar on" style="height:4px;background:#FF9933;"></div>
+                  <div class="signal-bar off" style="height:7px;background:#555;"></div>
+                  <div class="signal-bar off" style="height:10px;background:#555;"></div>
+                  <div class="signal-bar off" style="height:13px;background:#555;"></div>
+                </div>
+              </td>
+              <td style="color:#E74C3C;font-size:10px;">10:12:08</td>
+              <td><span style="color:#E74C3C;font-size:10px;cursor:pointer;">🔧 报修</span></td>
+            </tr>
+            <tr>
+              <td><span style="color:#FF9933;font-size:10px;">VIP-Site-044</span></td>
+              <td>蓟州站-44</td>
+              <td><span class="badge badge-maint"><span class="badge-dot"></span>维护中</span></td>
+              <td>
+                <div style="display:flex;align-items:center;gap:5px;">
+                  <div class="prog-bar" style="width:50px;"><div class="prog-fill p-blue" style="width:65%;"></div></div>
+                  <span style="font-size:10px;color:#4A90D9;">65%</span>
+                </div>
+              </td>
+              <td>
+                <div class="signal">
+                  <div class="signal-bar on" style="height:4px;background:#27AE60;"></div>
+                  <div class="signal-bar on" style="height:7px;background:#27AE60;"></div>
+                  <div class="signal-bar on" style="height:10px;background:#27AE60;"></div>
+                  <div class="signal-bar on" style="height:13px;background:#27AE60;"></div>
+                </div>
+              </td>
+              <td style="color:#5A7A9A;font-size:10px;">11:18:55</td>
+              <td><span style="color:#4A90D9;font-size:10px;cursor:pointer;">📋 工单</span></td>
+            </tr>
+            <tr>
+              <td><span style="color:#4A90D9;font-size:10px;">VIP-Site-057</span></td>
+              <td>滨海站-57</td>
+              <td><span class="badge badge-online"><span class="badge-dot blink"></span>在线</span></td>
+              <td>
+                <div style="display:flex;align-items:center;gap:5px;">
+                  <div class="prog-bar" style="width:50px;"><div class="prog-fill p-green" style="width:92%;"></div></div>
+                  <span style="font-size:10px;color:#27AE60;">92%</span>
+                </div>
+              </td>
+              <td>
+                <div class="signal">
+                  <div class="signal-bar on" style="height:4px;background:#27AE60;"></div>
+                  <div class="signal-bar on" style="height:7px;background:#27AE60;"></div>
+                  <div class="signal-bar on" style="height:10px;background:#27AE60;"></div>
+                  <div class="signal-bar on" style="height:13px;background:#27AE60;"></div>
+                </div>
+              </td>
+              <td style="color:#5A7A9A;font-size:10px;">11:20:30</td>
+              <td><span style="color:#4A90D9;font-size:10px;cursor:pointer;">📹 调取</span></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- 故障预警列表 -->
+      <div class="card">
+        <div class="card-title">
+          🔔 故障预警 · 实时推送
+          <span class="title-action" style="color:#E74C3C;border-color:rgba(231,76,60,0.4);">5条未处理 ⚡</span>
+        </div>
+        <div class="alert-list">
+          <div class="alert-row red">
+            <div class="alert-icon">🔴</div>
+            <div class="alert-content">
+              <div class="alert-title">宝坻站-22 · 设备离线超1小时</div>
+              <div class="alert-desc">设备 VIP-Site-022 自 09:48 失联，电量仅剩8%，无法上报数据。判断电池耗尽，需现场更换。</div>
+              <div class="alert-time">⏱ 09:48:30 · 离线 4h12min</div>
+              <div class="alert-actions">
+                <div class="alert-btn danger">立即派单</div>
+                <div class="alert-btn primary">查看位置</div>
+                <div class="alert-btn primary">查档案</div>
+              </div>
+            </div>
+          </div>
+          <div class="alert-row red">
+            <div class="alert-icon">🔴</div>
+            <div class="alert-content">
+              <div class="alert-title">宁河站-37 · 离线超1小时</div>
+              <div class="alert-desc">设备 VIP-Site-037 自 10:12 失联，疑似主板故障或通信模块损坏。</div>
+              <div class="alert-time">⏱ 10:12:08 · 离线 3h48min</div>
+              <div class="alert-actions">
+                <div class="alert-btn danger">立即派单</div>
+                <div class="alert-btn primary">历史记录</div>
+              </div>
+            </div>
+          </div>
+          <div class="alert-row orange">
+            <div class="alert-icon">🟠</div>
+            <div class="alert-content">
+              <div class="alert-title">静海站-08 · 电量预警（23%）</div>
+              <div class="alert-desc">电池剩余电量23%，低于30%预警阈值，太阳能充电不足，预计8小时后耗尽。</div>
+              <div class="alert-time">⏱ 今日 11:15:22</div>
+              <div class="alert-actions">
+                <div class="alert-btn primary">派单更换</div>
+                <div class="alert-btn primary">关注跟踪</div>
+              </div>
+            </div>
+          </div>
+          <div class="alert-row orange">
+            <div class="alert-icon">📷</div>
+            <div class="alert-content">
+              <div class="alert-title">武清站-15 · 画面偏色异常</div>
+              <div class="alert-desc">AI视频质量检测发现镜头画面偏蓝，可能镜头污染或白平衡漂移，建议现场核查。</div>
+              <div class="alert-time">⏱ 今日 08:32:10</div>
+              <div class="alert-actions">
+                <div class="alert-btn primary">查看画面</div>
+                <div class="alert-btn primary">派维护</div>
+              </div>
+            </div>
+          </div>
+          <div class="alert-row yellow">
+            <div class="alert-icon">📡</div>
+            <div class="alert-content">
+              <div class="alert-title">蓟州站-44 · 传感器数据漂移</div>
+              <div class="alert-desc">土壤湿度传感器读数波动异常（±15%），超出正常误差范围，需现场校准。</div>
+              <div class="alert-time">⏱ 今日 07:58:44</div>
+              <div class="alert-actions">
+                <div class="alert-btn primary">校准记录</div>
+                <div class="alert-btn primary">忽略</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 第三行：年度运维计划 + 设备档案 + 区域在线率 -->
+    <div class="mid-row three">
+
+      <!-- 年度运维计划时间轴 -->
+      <div class="card">
+        <div class="card-title">
+          📅 2026年度运维计划
+          <span class="title-action">编辑计划</span>
+        </div>
+        <div class="timeline-plan">
+          <div class="plan-item">
+            <div class="plan-timeline">
+              <div class="plan-dot" style="border-color:#27AE60;background:#27AE60;"></div>
+              <div class="plan-line"></div>
+            </div>
+            <div class="plan-content">
+              <div class="plan-title">
+                🌱 春耕前巡检
+                <span class="badge badge-online" style="font-size:9px;">已完成</span>
+              </div>
+              <div class="plan-time">计划：3-4月 · 实际完成：2026-03-28</div>
+              <div class="plan-items">
+                <span class="plan-tag">全面检查</span>
+                <span class="plan-tag">镜头清洁</span>
+                <span class="plan-tag">传感器校准</span>
+                <span class="plan-tag">固件升级</span>
+              </div>
+              <div style="margin-top:6px;font-size:10px;color:#27AE60;">✅ 72台全部完成 · 历时4天</div>
+            </div>
+          </div>
+          <div class="plan-item">
+            <div class="plan-timeline">
+              <div class="plan-dot" style="border-color:#27AE60;background:#27AE60;"></div>
+              <div class="plan-line"></div>
+            </div>
+            <div class="plan-content">
+              <div class="plan-title">
+                ☔ 汛期前检修
+                <span class="badge badge-online" style="font-size:9px;">已完成</span>
+              </div>
+              <div class="plan-time">计划：6月 · 实际完成：2026-05-30</div>
+              <div class="plan-items">
+                <span class="plan-tag">防水密封</span>
+                <span class="plan-tag">排水测试</span>
+                <span class="plan-tag">防雷检测</span>
+              </div>
+            </div>
+          </div>
+          <div class="plan-item">
+            <div class="plan-timeline">
+              <div class="plan-dot" style="border-color:#FF9933;background:rgba(255,153,51,0.4);"></div>
+              <div class="plan-line"></div>
+            </div>
+            <div class="plan-content">
+              <div class="plan-title">
+                🍂 秋收后保养
+                <span class="badge badge-warning" style="font-size:9px;">计划中</span>
+              </div>
+              <div class="plan-time">计划：10-11月 · 距今约190天</div>
+              <div class="plan-items">
+                <span class="plan-tag">全面清洁</span>
+                <span class="plan-tag">固件升级</span>
+                <span class="plan-tag">电池更换</span>
+                <span class="plan-tag">数据备份</span>
+              </div>
+            </div>
+          </div>
+          <div class="plan-item">
+            <div class="plan-timeline">
+              <div class="plan-dot" style="border-color:#4A7A9B;background:transparent;"></div>
+            </div>
+            <div class="plan-content">
+              <div class="plan-title">
+                ❄️ 冬季越冬检查
+                <span class="badge badge-maint" style="font-size:9px;">待安排</span>
+              </div>
+              <div class="plan-time">计划：12-1月 · 约270天后</div>
+              <div class="plan-items">
+                <span class="plan-tag">保温检查</span>
+                <span class="plan-tag">极端天气应急</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 区域在线率统计 -->
+      <div class="card">
+        <div class="card-title">📈 各区设备完好率统计</div>
+
+        <!-- 圆形总在线率 -->
+        <div style="display:flex;justify-content:center;margin-bottom:14px;">
+          <svg width="120" height="120" viewBox="0 0 120 120">
+            <defs>
+              <linearGradient id="circleGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" style="stop-color:#27AE60"/>
+                <stop offset="100%" style="stop-color:#52BE80"/>
+              </linearGradient>
+            </defs>
+            <circle cx="60" cy="60" r="48" fill="none" stroke="rgba(255,255,255,0.06)" stroke-width="10"/>
+            <circle cx="60" cy="60" r="48" fill="none" stroke="url(#circleGrad)" stroke-width="10"
+              stroke-dasharray="272 30" stroke-dashoffset="75" stroke-linecap="round"/>
+            <text x="60" y="55" fill="#27AE60" font-size="22" font-weight="bold" text-anchor="middle" font-family="DIN,monospace">98.6</text>
+            <text x="60" y="70" fill="rgba(255,255,255,0.5)" font-size="11" text-anchor="middle">%</text>
+            <text x="60" y="83" fill="rgba(160,196,232,0.7)" font-size="9" text-anchor="middle">设备完好率</text>
+          </svg>
+        </div>
+
+        <!-- 各区条形 -->
+        <div class="region-bar">
+          <div class="region-name">滨海新区</div>
+          <div class="region-prog"><div class="region-fill" style="width:100%;background:linear-gradient(90deg,#27AE60,#52BE80);"></div></div>
+          <div class="region-val" style="color:#27AE60;">100%</div>
+        </div>
+        <div class="region-bar">
+          <div class="region-name">大港区</div>
+          <div class="region-prog"><div class="region-fill" style="width:100%;background:linear-gradient(90deg,#27AE60,#52BE80);"></div></div>
+          <div class="region-val" style="color:#27AE60;">100%</div>
+        </div>
+        <div class="region-bar">
+          <div class="region-name">武清区</div>
+          <div class="region-prog"><div class="region-fill" style="width:100%;background:linear-gradient(90deg,#27AE60,#52BE80);"></div></div>
+          <div class="region-val" style="color:#27AE60;">100%</div>
+        </div>
+        <div class="region-bar">
+          <div class="region-name">蓟州区</div>
+          <div class="region-prog"><div class="region-fill" style="width:92%;background:linear-gradient(90deg,#4A90D9,#87CEEB);"></div></div>
+          <div class="region-val" style="color:#4A90D9;">92%</div>
+        </div>
+        <div class="region-bar">
+          <div class="region-name">静海区</div>
+          <div class="region-prog"><div class="region-fill" style="width:89%;background:linear-gradient(90deg,#FF9933,#FFB84D);"></div></div>
+          <div class="region-val" style="color:#FF9933;">89%</div>
+        </div>
+        <div class="region-bar">
+          <div class="region-name">宝坻区</div>
+          <div class="region-prog"><div class="region-fill" style="width:84%;background:linear-gradient(90deg,#FF9933,#FFB84D);"></div></div>
+          <div class="region-val" style="color:#FF9933;">84%</div>
+        </div>
+        <div class="region-bar">
+          <div class="region-name">宁河区</div>
+          <div class="region-prog"><div class="region-fill" style="width:88%;background:linear-gradient(90deg,#FF9933,#FFB84D);"></div></div>
+          <div class="region-val" style="color:#FF9933;">88%</div>
+        </div>
+
+        <div style="margin-top:10px;padding:8px;background:rgba(74,144,217,0.06);border:1px solid rgba(74,144,217,0.2);border-radius:6px;font-size:10px;color:#7A9BBF;">
+          💡 宝坻区、宁河区有设备离线，已生成2条紧急工单，待派送中。
+        </div>
+      </div>
+
+      <!-- 备件消耗 + 人员考核 -->
+      <div style="display:flex;flex-direction:column;gap:14px;">
+
+        <!-- 备件消耗 -->
+        <div class="card" style="flex:1;">
+          <div class="card-title">📦 备件库存与消耗（本季）</div>
+          <div class="spare-grid">
+            <div class="spare-item">
+              <div class="spare-name">🔋 电池组</div>
+              <div><span class="spare-num">18</span><span class="spare-unit">块库存</span></div>
+              <div style="font-size:10px;color:#FF9933;margin-top:3px;">本季消耗 6块</div>
+            </div>
+            <div class="spare-item">
+              <div class="spare-name">📡 通信模块</div>
+              <div><span class="spare-num" style="color:#FF9933;">3</span><span class="spare-unit">块库存</span></div>
+              <div style="font-size:10px;color:#E74C3C;margin-top:3px;">⚠ 库存不足！</div>
+            </div>
+            <div class="spare-item">
+              <div class="spare-name">📷 摄像头</div>
+              <div><span class="spare-num">5</span><span class="spare-unit">台库存</span></div>
+              <div style="font-size:10px;color:#27AE60;margin-top:3px;">本季消耗 1台</div>
+            </div>
+            <div class="spare-item">
+              <div class="spare-name">🌡 传感器</div>
+              <div><span class="spare-num">12</span><span class="spare-unit">个库存</span></div>
+              <div style="font-size:10px;color:#27AE60;margin-top:3px;">本季消耗 3个</div>
+            </div>
+          </div>
+          <div style="margin-top:8px;font-size:10px;color:#7A9BBF;background:rgba(231,76,60,0.06);border:1px solid rgba(231,76,60,0.2);border-radius:4px;padding:6px 8px;">
+            ⚠ 通信模块库存不足3块，建议本周采购补充至10块以上。
+          </div>
+        </div>
+
+        <!-- 人员考核 -->
+        <div class="card" style="flex:1.2;">
+          <div class="card-title">👷 运维人员考核排名（本季）</div>
+          <div class="rank-list">
+            <div class="rank-item">
+              <div class="rank-num rank-1">1</div>
+              <div class="rank-name">张明亮</div>
+              <div class="rank-stat">完成工单 18次</div>
+              <div class="rank-score">98分</div>
+            </div>
+            <div class="rank-item">
+              <div class="rank-num rank-2">2</div>
+              <div class="rank-name">王志强</div>
+              <div class="rank-stat">完成工单 15次</div>
+              <div class="rank-score">94分</div>
+            </div>
+            <div class="rank-item">
+              <div class="rank-num rank-3">3</div>
+              <div class="rank-name">李建国</div>
+              <div class="rank-stat">完成工单 14次</div>
+              <div class="rank-score">91分</div>
+            </div>
+            <div class="rank-item">
+              <div class="rank-num rank-n">4</div>
+              <div class="rank-name">赵海峰</div>
+              <div class="rank-stat">完成工单 11次</div>
+              <div class="rank-score" style="color:#FF9933;">85分</div>
+            </div>
+            <div class="rank-item">
+              <div class="rank-num rank-n">5</div>
+              <div class="rank-name">孙磊</div>
+              <div class="rank-stat">完成工单 9次</div>
+              <div class="rank-score" style="color:#FF9933;">78分</div>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- 第四行：移动端运维APP预览 -->
+    <div class="card" style="padding:12px 16px;">
+      <div class="card-title">📱 移动端运维APP · 外勤作业工具</div>
+      <div style="display:grid;grid-template-columns:repeat(8,1fr);gap:10px;">
+        <div style="text-align:center;padding:10px 6px;background:rgba(74,144,217,0.08);border:1px solid rgba(74,144,217,0.2);border-radius:8px;">
+          <div style="font-size:20px;margin-bottom:4px;">📋</div>
+          <div style="font-size:10px;color:#A0C4E8;">工单待办</div>
+          <div style="font-size:9px;color:#7A9BBF;margin-top:2px;">GIS导航</div>
+        </div>
+        <div style="text-align:center;padding:10px 6px;background:rgba(74,144,217,0.08);border:1px solid rgba(74,144,217,0.2);border-radius:8px;">
+          <div style="font-size:20px;margin-bottom:4px;">🔍</div>
+          <div style="font-size:10px;color:#A0C4E8;">扫码识别</div>
+          <div style="font-size:9px;color:#7A9BBF;margin-top:2px;">快速调档</div>
+        </div>
+        <div style="text-align:center;padding:10px 6px;background:rgba(74,144,217,0.08);border:1px solid rgba(74,144,217,0.2);border-radius:8px;">
+          <div style="font-size:20px;margin-bottom:4px;">📝</div>
+          <div style="font-size:10px;color:#A0C4E8;">运维填报</div>
+          <div style="font-size:9px;color:#7A9BBF;margin-top:2px;">离线可用</div>
+        </div>
+        <div style="text-align:center;padding:10px 6px;background:rgba(74,144,217,0.08);border:1px solid rgba(74,144,217,0.2);border-radius:8px;">
+          <div style="font-size:20px;margin-bottom:4px;">📸</div>
+          <div style="font-size:10px;color:#A0C4E8;">现场拍照</div>
+          <div style="font-size:9px;color:#7A9BBF;margin-top:2px;">自动上传</div>
+        </div>
+        <div style="text-align:center;padding:10px 6px;background:rgba(74,144,217,0.08);border:1px solid rgba(74,144,217,0.2);border-radius:8px;">
+          <div style="font-size:20px;margin-bottom:4px;">📦</div>
+          <div style="font-size:10px;color:#A0C4E8;">备件出库</div>
+          <div style="font-size:9px;color:#7A9BBF;margin-top:2px;">扫码记录</div>
+        </div>
+        <div style="text-align:center;padding:10px 6px;background:rgba(74,144,217,0.08);border:1px solid rgba(74,144,217,0.2);border-radius:8px;">
+          <div style="font-size:20px;margin-bottom:4px;">🎥</div>
+          <div style="font-size:10px;color:#A0C4E8;">远程支援</div>
+          <div style="font-size:9px;color:#7A9BBF;margin-top:2px;">视频通话</div>
+        </div>
+        <div style="text-align:center;padding:10px 6px;background:rgba(74,144,217,0.08);border:1px solid rgba(74,144,217,0.2);border-radius:8px;">
+          <div style="font-size:20px;margin-bottom:4px;">📍</div>
+          <div style="font-size:10px;color:#A0C4E8;">GPS打卡</div>
+          <div style="font-size:9px;color:#7A9BBF;margin-top:2px;">到场核实</div>
+        </div>
+        <div style="text-align:center;padding:10px 6px;background:rgba(74,144,217,0.08);border:1px solid rgba(74,144,217,0.2);border-radius:8px;">
+          <div style="font-size:20px;margin-bottom:4px;">📚</div>
+          <div style="font-size:10px;color:#A0C4E8;">档案查询</div>
+          <div style="font-size:9px;color:#7A9BBF;margin-top:2px;">离线查看</div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- 状态栏 -->
+<div class="status-bar">
+  <div><span class="status-dot"></span>系统运行正常 · 数据实时同步</div>
+  <div>设备完好率 98.6% · 2离线 1维护中</div>
+  <div>本季运维 28次 · 完成率92% · 5条待处理告警</div>
+  <div>TSADS 2027 · 运保中心 v2.1 · 最后刷新: 2026-04-24 14:00:22</div>
+</div>
+
+</body>
+</html>

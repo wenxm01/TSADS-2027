@@ -1,0 +1,711 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TSADS 2027 — AI种植方案引擎</title>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body {
+  background: #0D1B2A;
+  color: #E8F0F8;
+  font-family: "Microsoft YaHei", "PingFang SC", sans-serif;
+  min-height: 100vh;
+}
+:root {
+  --primary: #4A90D9; --primary-light: #7AB8F5;
+  --accent: #00D4AA; --warn: #F5A623; --danger: #E74C3C;
+  --bg-card: #162B47; --bg-card2: #1A3557; --border: #2A4F7C;
+  --text-muted: #7A9BB8; --glow: 0 0 15px rgba(74,144,217,0.4);
+}
+.panel-header {
+  display: flex; justify-content: space-between; align-items: center;
+  padding: 16px 24px; background: #162B47;
+  border-bottom: 1px solid #2A4F7C; position: sticky; top: 0; z-index: 100;
+}
+.panel-header h1 {
+  font-size: 20px; font-weight: 700; color: var(--primary-light);
+  display: flex; align-items: center; gap: 10px;
+}
+.panel-header h1 span { font-size: 12px; color: var(--text-muted); font-weight: 400; }
+.header-actions { display: flex; gap: 12px; }
+.btn {
+  padding: 7px 18px; border-radius: 6px; border: 1px solid var(--primary);
+  background: transparent; color: var(--primary-light); cursor: pointer;
+  font-size: 13px; transition: all 0.2s;
+}
+.btn:hover { background: rgba(74,144,217,0.15); box-shadow: var(--glow); }
+.btn-primary { background: var(--primary); color: #fff; border-color: var(--primary); }
+.btn-primary:hover { background: var(--primary-light); }
+.btn-accent { background: var(--accent); color: #0D1B2A; border-color: var(--accent); font-weight: 700; }
+.btn-accent:hover { background: #00F5C4; }
+
+.top-nav {
+  display: flex; gap: 0; background: #0F2035;
+  border-bottom: 1px solid var(--border); padding: 0 24px; overflow-x: auto;
+}
+.top-nav .tab-btn {
+  padding: 12px 20px; background: none; border: none;
+  color: var(--text-muted); cursor: pointer; font-size: 14px;
+  border-bottom: 2px solid transparent; transition: all 0.2s; white-space: nowrap;
+}
+.top-nav .tab-btn.active { color: var(--primary-light); border-bottom-color: var(--primary); }
+.top-nav .tab-btn:hover { color: var(--primary-light); }
+
+.main-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 16px; padding: 20px;
+}
+.card {
+  background: var(--bg-card); border: 1px solid var(--border);
+  border-radius: 10px; overflow: hidden;
+}
+.card-title {
+  padding: 12px 16px; font-size: 13px; font-weight: 600;
+  color: var(--primary-light); background: var(--bg-card2);
+  border-bottom: 1px solid var(--border);
+  display: flex; justify-content: space-between; align-items: center;
+}
+.card-title .subtitle { font-size: 11px; color: var(--text-muted); font-weight: 400; }
+.card-body { padding: 16px; }
+.card-full { grid-column: 1 / -1; }
+.overflow-y { max-height: 400px; overflow-y: auto; }
+::-webkit-scrollbar { width: 4px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+/* AI方案概览 */
+.overview-hero {
+  display: flex; align-items: center; gap: 20px;
+  padding: 20px; background: linear-gradient(135deg, rgba(74,144,217,0.2), rgba(0,212,170,0.1));
+  border-radius: 12px; margin-bottom: 16px;
+  border: 1px solid rgba(74,144,217,0.3);
+}
+.farmland-avatar {
+  width: 80px; height: 80px; border-radius: 12px;
+  background: linear-gradient(135deg, #1A3557, #2A4F7C);
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  border: 2px solid var(--primary);
+  box-shadow: var(--glow);
+}
+.farmland-avatar .icon { font-size: 32px; }
+.farmland-avatar .label { font-size: 10px; color: var(--text-muted); margin-top: 4px; }
+.farmland-meta { flex: 1; }
+.farmland-name { font-size: 20px; font-weight: 700; color: #fff; }
+.farmland-info { font-size: 12px; color: var(--text-muted); margin-top: 4px; }
+.farmland-score {
+  text-align: center;
+}
+.score-ring {
+  width: 70px; height: 70px; border-radius: 50%;
+  background: conic-gradient(var(--accent) 0% 78%, #2A4F7C 78% 100%);
+  display: flex; align-items: center; justify-content: center;
+}
+.score-ring-inner {
+  width: 56px; height: 56px; border-radius: 50%;
+  background: #162B47; display: flex; align-items: center; justify-content: center;
+  font-size: 20px; font-weight: 700; color: var(--accent);
+}
+.score-label { font-size: 11px; color: var(--text-muted); margin-top: 6px; }
+
+/* 生育期进度 */
+.growth-timeline {
+  display: flex; gap: 0; margin: 16px 0; position: relative;
+}
+.growth-timeline::before {
+  content: ''; position: absolute; top: 18px; left: 20px; right: 20px;
+  height: 3px; background: var(--border); z-index: 0;
+}
+.growth-step {
+  flex: 1; display: flex; flex-direction: column; align-items: center;
+  gap: 8px; position: relative; z-index: 1;
+}
+.growth-step .step-icon {
+  width: 36px; height: 36px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 16px; border: 2px solid var(--border);
+  background: var(--bg-dark);
+  transition: all 0.3s;
+}
+.growth-step.done .step-icon { background: var(--accent); border-color: var(--accent); }
+.growth-step.active .step-icon {
+  background: var(--primary); border-color: var(--primary);
+  box-shadow: 0 0 12px rgba(74,144,217,0.6);
+  animation: pulse 2s infinite;
+}
+@keyframes pulse {
+  0%,100% { box-shadow: 0 0 12px rgba(74,144,217,0.6); }
+  50% { box-shadow: 0 0 24px rgba(74,144,217,0.9); }
+}
+.growth-step .step-label { font-size: 11px; color: var(--text-muted); text-align: center; }
+.growth-step.active .step-label { color: var(--primary-light); font-weight: 600; }
+.growth-step.done .step-label { color: var(--accent); }
+
+/* AI推荐卡片 */
+.ai-card {
+  background: #0A1520; border: 1px solid var(--border);
+  border-radius: 8px; padding: 14px; margin-bottom: 10px;
+  border-left: 3px solid var(--primary);
+}
+.ai-card-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+.ai-card-title { font-size: 13px; font-weight: 700; color: #fff; }
+.ai-badge {
+  padding: 2px 8px; border-radius: 10px; font-size: 10px;
+  background: rgba(0,212,170,0.15); color: var(--accent);
+  border: 1px solid rgba(0,212,170,0.3);
+}
+.ai-badge.warn { background: rgba(245,166,35,0.15); color: var(--warn); border-color: rgba(245,166,35,0.3); }
+.ai-card-body { font-size: 12px; color: var(--text-muted); line-height: 1.8; }
+.ai-card-body strong { color: #fff; }
+.confidence-bar {
+  margin-top: 8px; display: flex; align-items: center; gap: 8px;
+}
+.conf-bar { flex: 1; height: 6px; background: #0D1B2A; border-radius: 3px; overflow: hidden; }
+.conf-fill { height: 100%; background: linear-gradient(90deg, var(--accent), var(--primary)); border-radius: 3px; }
+.conf-text { font-size: 11px; color: var(--accent); width: 40px; text-align: right; }
+
+/* 品种推荐 */
+.crop-compare { display: flex; flex-direction: column; gap: 10px; }
+.crop-option {
+  padding: 12px; border-radius: 8px; border: 1px solid;
+  cursor: pointer; transition: all 0.2s;
+}
+.crop-option.selected { border-color: var(--primary); background: rgba(74,144,217,0.1); }
+.crop-option:hover { border-color: var(--primary-light); }
+.crop-option .crop-name { font-size: 14px; font-weight: 700; color: #fff; }
+.crop-option .crop-tags { display: flex; gap: 6px; margin-top: 6px; flex-wrap: wrap; }
+.tag { padding: 2px 8px; border-radius: 10px; font-size: 10px; }
+.tag.green { background: rgba(0,212,170,0.15); color: var(--accent); }
+.tag.blue { background: rgba(74,144,217,0.15); color: var(--primary-light); }
+.tag.orange { background: rgba(245,166,35,0.15); color: var(--warn); }
+.crop-option .crop-meta { display: flex; gap: 16px; margin-top: 8px; font-size: 11px; color: var(--text-muted); }
+.crop-option .crop-meta strong { color: #fff; }
+
+/* 施肥方案 */
+.fert-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+.fert-table th {
+  padding: 8px 10px; background: var(--bg-card2); color: var(--text-muted);
+  text-align: left; border-bottom: 1px solid var(--border); font-weight: 600;
+}
+.fert-table td {
+  padding: 8px 10px; border-bottom: 1px solid rgba(42,79,124,0.3);
+  color: var(--primary-light);
+}
+.fert-table tr:last-child td { border-bottom: none; }
+.fert-stage { display: flex; align-items: center; gap: 8px; }
+.stage-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+
+/* 灌溉决策 */
+.irrig-matrix { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.irrig-phase {
+  background: var(--bg-card2); border-radius: 8px; padding: 10px;
+  border: 1px solid var(--border); text-align: center;
+}
+.irrig-phase.active { border-color: var(--primary); background: rgba(74,144,217,0.1); }
+.irrig-phase .phase-name { font-size: 11px; color: var(--text-muted); }
+.irrig-phase.active .phase-name { color: var(--primary-light); font-weight: 600; }
+.irrig-phase .phase-label { font-size: 12px; color: #fff; font-weight: 600; margin-top: 4px; }
+.irrig-phase .phase-moist { font-size: 11px; color: var(--accent); margin-top: 2px; }
+.irrig-phase .phase-ferti { font-size: 10px; color: var(--text-muted); margin-top: 4px; line-height: 1.6; }
+
+/* 水力学计算器 */
+.fcwp-display {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 14px;
+}
+.fcwp-item {
+  background: #0A1520; border-radius: 8px; padding: 14px;
+  border: 1px solid var(--border); text-align: center;
+}
+.fcwp-item .val { font-size: 28px; font-weight: 700; color: var(--primary-light); }
+.fcwp-item .label { font-size: 11px; color: var(--text-muted); margin-top: 4px; }
+.fcwp-item.accent { border-color: var(--accent); }
+.fcwp-item.accent .val { color: var(--accent); }
+
+/* 动态调整 */
+.adjust-item {
+  display: flex; align-items: center; gap: 12px;
+  padding: 12px; background: #0A1520; border-radius: 8px;
+  border: 1px solid var(--border); margin-bottom: 8px;
+}
+.adjust-icon { font-size: 28px; flex-shrink: 0; }
+.adjust-info { flex: 1; }
+.adjust-title { font-size: 13px; font-weight: 600; color: #fff; }
+.adjust-desc { font-size: 11px; color: var(--text-muted); margin-top: 4px; }
+.adjust-action { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+
+/* 收获预测 */
+.harvest-card {
+  padding: 16px; background: linear-gradient(135deg, rgba(0,212,170,0.1), rgba(74,144,217,0.1));
+  border-radius: 10px; border: 1px solid var(--border); text-align: center;
+  margin-bottom: 14px;
+}
+.harvest-card .harvest-yield { font-size: 48px; font-weight: 700; color: var(--accent); }
+.harvest-card .harvest-unit { font-size: 14px; color: var(--text-muted); }
+.harvest-card .harvest-range { font-size: 12px; color: var(--text-muted); margin-top: 6px; }
+.harvest-timeline {
+  display: flex; gap: 8px; justify-content: center; margin-top: 12px;
+}
+.harvest-window {
+  text-align: center; padding: 10px; border-radius: 8px;
+  background: var(--bg-card2); border: 1px solid var(--border);
+  flex: 1; max-width: 140px;
+}
+.harvest-window.best { border-color: var(--accent); background: rgba(0,212,170,0.08); }
+.harvest-window .win-label { font-size: 10px; color: var(--text-muted); }
+.harvest-window .win-date { font-size: 14px; font-weight: 700; color: #fff; margin-top: 4px; }
+.harvest-window.best .win-date { color: var(--accent); }
+</style>
+</head>
+<body>
+
+<header class="panel-header">
+  <h1>
+    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#00D4AA" stroke-width="2"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>
+    TSADS 2027 — AI种植方案引擎
+    <span>★ 核心模块 · 模块05</span>
+  </h1>
+  <div class="header-actions">
+    <button class="btn">📋 方案模板</button>
+    <button class="btn">📤 导出方案</button>
+    <button class="btn btn-primary">🤖 生成新方案</button>
+  </div>
+</header>
+
+<nav class="top-nav">
+  <button class="tab-btn active">📋 方案总览</button>
+  <button class="tab-btn">🌾 品种与播期</button>
+  <button class="tab-btn">🔬 水力学参数</button>
+  <button class="tab-btn">🧪 施肥方案</button>
+  <button class="tab-btn">💧 灌溉方案</button>
+  <button class="tab-btn">📡 动态调整</button>
+  <button class="tab-btn">📈 产量预测</button>
+</nav>
+
+<div class="main-grid">
+
+  <!-- 方案概览 -->
+  <div class="card">
+    <div class="card-title">📋 AI种植方案 — 宝坻区林亭口镇<div class="subtitle">方案编号：PLAN-2026-0618-001</div></div>
+    <div class="card-body">
+      <div class="overview-hero">
+        <div class="farmland-avatar">
+          <div class="icon">🌾</div>
+          <div class="label">水稻</div>
+        </div>
+        <div class="farmland-meta">
+          <div class="farmland-name">林亭口T-089 水稻种植方案</div>
+          <div class="farmland-info">品种：津原89 · 面积：328亩 · 地块编码：TJ-BD-LTK-T089</div>
+          <div style="display:flex;gap:10px;margin-top:6px;flex-wrap:wrap;">
+            <span style="font-size:11px;padding:2px 8px;background:rgba(74,144,217,0.15);color:#7AB8F5;border-radius:10px;">📅 播期：4月20日</span>
+            <span style="font-size:11px;padding:2px 8px;background:rgba(0,212,170,0.15);color:#00D4AA;border-radius:10px;">🎯 目标产量：750 kg/亩</span>
+            <span style="font-size:11px;padding:2px 8px;background:rgba(245,166,35,0.15);color:#F5A623;border-radius:10px;">📅 预计收获：10月5日</span>
+          </div>
+        </div>
+        <div class="farmland-score">
+          <div class="score-ring"><div class="score-ring-inner">78</div></div>
+          <div class="score-label">方案置信度</div>
+        </div>
+      </div>
+
+      <!-- 生育期进度 -->
+      <div class="growth-timeline">
+        <div class="growth-step done">
+          <div class="step-icon">🌱</div>
+          <div class="step-label">播种<br><small>4月20日</small></div>
+        </div>
+        <div class="growth-step done">
+          <div class="step-icon">🌿</div>
+          <div class="step-label">苗期<br><small>5月</small></div>
+        </div>
+        <div class="growth-step active">
+          <div class="step-icon">🌾</div>
+          <div class="step-label">分蘖期<br><small>6月</small></div>
+        </div>
+        <div class="growth-step">
+          <div class="step-icon">🌾</div>
+          <div class="step-label">拔节期<br><small>7月</small></div>
+        </div>
+        <div class="growth-step">
+          <div class="step-icon">🌾</div>
+          <div class="step-label">孕穗期<br><small>8月</small></div>
+        </div>
+        <div class="growth-step">
+          <div class="step-icon">🌾</div>
+          <div class="step-label">灌浆期<br><small>9月</small></div>
+        </div>
+        <div class="growth-step">
+          <div class="step-icon">🌾</div>
+          <div class="step-label">成熟收获<br><small>10月</small></div>
+        </div>
+      </div>
+
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+        <div style="background:#0A1520;border-radius:6px;padding:10px;text-align:center;border:1px solid #2A4F7C;">
+          <div style="font-size:10px;color:#7A9BB8;">当前生育期</div>
+          <div style="font-size:14px;font-weight:700;color:#4A90D9;margin-top:4px;">分蘖期（6月18日）</div>
+        </div>
+        <div style="background:#0A1520;border-radius:6px;padding:10px;text-align:center;border:1px solid #2A4F7C;">
+          <div style="font-size:10px;color:#7A9BB8;">积温进度</div>
+          <div style="font-size:14px;font-weight:700;color:#00D4AA;margin-top:4px;">1,420°C / 2,800°C</div>
+        </div>
+        <div style="background:#0A1520;border-radius:6px;padding:10px;text-align:center;border:1px solid #2A4F7C;">
+          <div style="font-size:10px;color:#7A9BB8;">方案采纳率</div>
+          <div style="font-size:14px;font-weight:700;color:#4A90D9;margin-top:4px;">92.3%</div>
+        </div>
+        <div style="background:#0A1520;border-radius:6px;padding:10px;text-align:center;border:1px solid #2A4F7C;">
+          <div style="font-size:10px;color:#7A9BB8;">距收获</div>
+          <div style="font-size:14px;font-weight:700;color:#F5A623;margin-top:4px;">约110天</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 品种推荐 -->
+  <div class="card">
+    <div class="card-title">🌾 品种推荐<div class="subtitle">AI基于历史产量+土壤+气象推荐</div></div>
+    <div class="card-body">
+      <div class="crop-compare">
+        <div class="crop-option selected">
+          <div class="crop-name">🥇 津原89（推荐）</div>
+          <div class="crop-tags">
+            <span class="tag green">⭐ 高产</span>
+            <span class="tag blue">🛡️ 抗稻瘟</span>
+            <span class="tag green">💧 耐旱</span>
+            <span class="tag blue">🌾 优质米</span>
+          </div>
+          <div class="crop-meta">
+            <span>预期产量：<strong>750 kg/亩</strong></span>
+            <span>生育期：<strong>155天</strong></span>
+            <span>积温需求：<strong>2,800°C</strong></span>
+          </div>
+        </div>
+        <div class="crop-option">
+          <div class="crop-name">🥈 津原E28</div>
+          <div class="crop-tags">
+            <span class="tag blue">🛡️ 抗倒伏</span>
+            <span class="tag orange">中熟</span>
+          </div>
+          <div class="crop-meta">
+            <span>预期产量：<strong>720 kg/亩</strong></span>
+            <span>生育期：<strong>150天</strong></span>
+          </div>
+        </div>
+        <div class="crop-option">
+          <div class="crop-name">🥉 津粳杂2号</div>
+          <div class="crop-tags">
+            <span class="tag orange">杂交种</span>
+            <span class="tag blue">⚡ 高肥效</span>
+          </div>
+          <div class="crop-meta">
+            <span>预期产量：<strong>780 kg/亩</strong></span>
+            <span>生育期：<strong>160天</strong></span>
+          </div>
+        </div>
+      </div>
+      <button class="btn btn-primary" style="width:100%;margin-top:12px;">🔬 重新分析推荐</button>
+    </div>
+  </div>
+
+  <!-- 播期方案 -->
+  <div class="card">
+    <div class="card-title">📅 播期与密度方案<div class="subtitle">基于32年气象模型+积温预测</div></div>
+    <div class="card-body">
+      <div class="ai-card">
+        <div class="ai-card-header">
+          <div class="ai-card-title">最佳播种窗口</div>
+          <span class="ai-badge">AI推荐</span>
+        </div>
+        <div class="ai-card-body">
+          <div style="font-size:20px;font-weight:700;color:#4A90D9;margin:8px 0;">4月15日 — 4月25日</div>
+          <div>基于当前土壤温度（≥12°C稳定5天）和未来15天气象预测，推荐<span style="color:#00D4AA;font-weight:700;">4月20日</span>为最佳播种日，预计出苗率≥95%。</div>
+          <div class="confidence-bar">
+            <div class="conf-bar"><div class="conf-fill" style="width:88%"></div></div>
+            <span class="conf-text">88%</span>
+          </div>
+        </div>
+      </div>
+      <div class="ai-card">
+        <div class="ai-card-header">
+          <div class="ai-card-title">种植密度</div>
+        </div>
+        <div class="ai-card-body">
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+            <div style="background:#0A1520;border-radius:6px;padding:10px;text-align:center;border:1px solid #2A4F7C;">
+              <div style="font-size:10px;color:#7A9BB8;">穴距</div>
+              <div style="font-size:18px;font-weight:700;color:#fff;">30cm</div>
+            </div>
+            <div style="background:#0A1520;border-radius:6px;padding:10px;text-align:center;border:1px solid #2A4F7C;">
+              <div style="font-size:10px;color:#7A9BB8;">行距</div>
+              <div style="font-size:18px;font-weight:700;color:#fff;">15cm</div>
+            </div>
+            <div style="background:#0A1520;border-radius:6px;padding:10px;text-align:center;border:1px solid #2A4F7C;">
+              <div style="font-size:10px;color:#7A9BB8;">每穴株数</div>
+              <div style="font-size:18px;font-weight:700;color:#fff;">3–4株</div>
+            </div>
+            <div style="background:#0A1520;border-radius:6px;padding:10px;text-align:center;border:1px solid #2A4F7C;">
+              <div style="font-size:10px;color:#7A9BB8;">用种量</div>
+              <div style="font-size:18px;font-weight:700;color:#fff;">4.5kg/亩</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 水力学参数 -->
+  <div class="card">
+    <div class="card-title">🔬 土壤水力学参数（★精准灌溉核心技术）<div class="subtitle">模块05+ · VIP-Site-017 · 自动计算</div></div>
+    <div class="card-body">
+      <div class="fcwp-display">
+        <div class="fcwp-item">
+          <div class="val">38.6%</div>
+          <div class="label">FC 田间持水量</div>
+        </div>
+        <div class="fcwp-item">
+          <div class="val">17.2%</div>
+          <div class="label">WP 萎蔫点</div>
+        </div>
+        <div class="fcwp-item accent">
+          <div class="val">21.4%</div>
+          <div class="label">TAW 有效含水量</div>
+        </div>
+        <div class="fcwp-item">
+          <div class="val">0.85</div>
+          <div class="label">Kc 作物系数</div>
+        </div>
+      </div>
+      <div class="ai-card" style="border-left-color:var(--accent);">
+        <div class="ai-card-header">
+          <div class="ai-card-title">Saxton模型计算说明</div>
+          <span class="ai-badge">精准灌溉</span>
+        </div>
+        <div class="ai-card-body" style="font-size:11px;line-height:2;">
+          <div><strong style="color:#fff;">FC计算：</strong>土壤质地(壤土)+容重(1.35g/cm³)+分层含水量 → Saxton模型</div>
+          <div><strong style="color:#fff;">WP计算：</strong>土壤粒径分布+有机质(2.34%) → Campbell模型</div>
+          <div><strong style="color:#fff;">Kc曲线：</strong>32年天津本地数据 + 遥感NDVI实时修正</div>
+        </div>
+      </div>
+      <div class="ai-card warn" style="border-left-color:var(--warn);">
+        <div class="ai-card-header">
+          <div class="ai-card-title">⚠️ 当前灌溉状态</div>
+          <span class="ai-badge warn">建议灌溉</span>
+        </div>
+        <div class="ai-card-body">
+          <div>当前含水量 <strong>32.4%</strong>，已接近灌溉下限（WP+10%=18.9%）。</div>
+          <div>建议立即灌溉 <strong style="color:#4A90D9;">15.2 L/亩</strong>，时长约 <strong style="color:#4A90D9;">2.5h</strong>。</div>
+          <button class="btn btn-primary" style="margin-top:10px;width:100%;">💧 下发灌溉指令</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 施肥方案 -->
+  <div class="card">
+    <div class="card-title">🧪 施肥方案管理<div class="subtitle">全周期精准施肥 · 基肥+分阶段追肥</div></div>
+    <div class="card-body overflow-y">
+      <table class="fert-table">
+        <thead>
+          <tr>
+            <th>施肥节点</th><th>肥料种类</th><th>用量</th><th>方式</th><th>状态</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><span class="stage-dot" style="background:#7A9BB8;"></span> 基肥（整地前）</td>
+            <td>复合肥 15-15-15</td>
+            <td><strong>30 kg/亩</strong></td>
+            <td>撒施翻耕</td>
+            <td><span style="color:#00D4AA;">✓ 已执行</span></td>
+          </tr>
+          <tr>
+            <td><span class="stage-dot" style="background:#4A90D9;"></span> 分蘖肥（5月15日）</td>
+            <td>尿素 46%</td>
+            <td><strong>12 kg/亩</strong></td>
+            <td>撒施</td>
+            <td><span style="color:#00D4AA;">✓ 已执行</span></td>
+          </tr>
+          <tr>
+            <td><span class="stage-dot" style="background:#4A90D9;"></span> 拔节肥（6月25日）</td>
+            <td>尿素 + 氯化钾</td>
+            <td><strong>8+5 kg/亩</strong></td>
+            <td>撒施</td>
+            <td><span style="color:#4A90D9;">⏳ 待执行</span></td>
+          </tr>
+          <tr>
+            <td><span class="stage-dot" style="background:#F5A623;"></span> 孕穗肥（7月20日）</td>
+            <td>磷酸二氢钾</td>
+            <td><strong>2 kg/亩</strong></td>
+            <td>叶面喷施</td>
+            <td><span style="color:#7A9BB8;">⏸ 未到时间</span></td>
+          </tr>
+          <tr>
+            <td><span class="stage-dot" style="background:#F5A623;"></span> 穗肥（8月5日）</td>
+            <td>尿素</td>
+            <td><strong>5 kg/亩</strong></td>
+            <td>撒施</td>
+            <td><span style="color:#7A9BB8;">⏸ 未到时间</span></td>
+          </tr>
+        </tbody>
+      </table>
+      <div style="margin-top:12px;display:flex;gap:8px;">
+        <button class="btn btn-primary" style="flex:1;">🤖 AI优化方案</button>
+        <button class="btn" style="flex:1;">📊 养分曲线</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 灌溉方案 -->
+  <div class="card">
+    <div class="card-title">💧 灌溉方案管理<div class="subtitle">精准灌溉 · 基于FC/WP智能计算</div></div>
+    <div class="card-body">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+        <span style="font-size:12px;color:#7A9BB8;">水肥一体化精准指导矩阵</span>
+        <span class="ai-badge">联动模块05+</span>
+      </div>
+      <div class="irrig-matrix">
+        <div class="irrig-phase">
+          <div class="phase-name">🌱 苗期</div>
+          <div class="phase-label">FC×50-60%</div>
+          <div class="phase-moist">20~23%</div>
+          <div class="phase-ferti">低氮高磷促根</div>
+        </div>
+        <div class="irrig-phase active">
+          <div class="phase-name">🌾 分蘖期</div>
+          <div class="phase-label">FC×60-75%</div>
+          <div class="phase-moist">23~29%</div>
+          <div class="phase-ferti">高氮配钾</div>
+        </div>
+        <div class="irrig-phase">
+          <div class="phase-name">🌾 拔节期</div>
+          <div class="phase-label">FC×65-80%</div>
+          <div class="phase-moist">25~31%</div>
+          <div class="phase-ferti">氮磷钾均衡</div>
+        </div>
+        <div class="irrig-phase">
+          <div class="phase-name">🌾 孕穗灌浆</div>
+          <div class="phase-label">FC×70-85%</div>
+          <div class="phase-moist">27~33%</div>
+          <div class="phase-ferti">充足供水</div>
+        </div>
+      </div>
+      <div class="ai-card" style="margin-top:14px;border-left-color:var(--primary);">
+        <div class="ai-card-header">
+          <div class="ai-card-title">💧 今日灌溉指令</div>
+          <span class="ai-badge warn">待下发</span>
+        </div>
+        <div class="ai-card-body">
+          <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-bottom:10px;">
+            <div style="text-align:center;">
+              <div style="font-size:10px;color:#7A9BB8;">灌溉量</div>
+              <div style="font-size:18px;font-weight:700;color:#4A90D9;">15.2 L/亩</div>
+            </div>
+            <div style="text-align:center;">
+              <div style="font-size:10px;color:#7A9BB8;">灌溉时长</div>
+              <div style="font-size:18px;font-weight:700;color:#4A90D9;">2.5 h</div>
+            </div>
+            <div style="text-align:center;">
+              <div style="font-size:10px;color:#7A9BB8;">阀门编号</div>
+              <div style="font-size:18px;font-weight:700;color:#4A90D9;">V-017-A</div>
+            </div>
+          </div>
+          <button class="btn btn-primary" style="width:100%;">📡 下发至控制器</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 动态调整 -->
+  <div class="card">
+    <div class="card-title">📡 动态调整建议<div class="subtitle">实时遥感+土壤数据触发 · 偏离阈值自动生成</div></div>
+    <div class="card-body overflow-y">
+      <div class="adjust-item" style="border-left:3px solid #E74C3C;">
+        <div class="adjust-icon">⚠️</div>
+        <div class="adjust-info">
+          <div class="adjust-title">NDVI偏离预警</div>
+          <div class="adjust-desc">地块T-089当前NDVI=0.31，较预期偏离-41%，疑似土壤干旱导致。建议立即执行一次补充灌溉（20L/亩），并在拔节肥中增加钾肥比例。</div>
+        </div>
+        <div class="adjust-action">
+          <button class="btn btn-primary" style="font-size:11px;padding:5px 12px;">采纳</button>
+          <button class="btn" style="font-size:11px;padding:5px 12px;">忽略</button>
+        </div>
+      </div>
+      <div class="adjust-item" style="border-left:3px solid #F5A623;">
+        <div class="adjust-icon">📊</div>
+        <div class="adjust-info">
+          <div class="adjust-title">分蘖肥追肥建议调整</div>
+          <div class="adjust-desc">因近期气温偏低，实际分蘖滞后约5天。建议将原定6月25日拔节肥提前至6月22日，并增加尿素用量10%。</div>
+        </div>
+        <div class="adjust-action">
+          <button class="btn btn-primary" style="font-size:11px;padding:5px 12px;">采纳</button>
+          <button class="btn" style="font-size:11px;padding:5px 12px;">忽略</button>
+        </div>
+      </div>
+      <div class="adjust-item" style="border-left:3px solid #4A90D9;">
+        <div class="adjust-icon">🌧️</div>
+        <div class="adjust-info">
+          <div class="adjust-title">气象预报触发灌溉调整</div>
+          <div class="adjust-desc">周三（6月19日）预报有中雨（15mm），建议将今日灌溉计划推迟至周四，避免浪费水资源。</div>
+        </div>
+        <div class="adjust-action">
+          <button class="btn btn-primary" style="font-size:11px;padding:5px 12px;">采纳</button>
+          <button class="btn" style="font-size:11px;padding:5px 12px;">忽略</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 产量预测 -->
+  <div class="card">
+    <div class="card-title">📈 产量预测与追溯<div class="subtitle">距收获110天 · AI综合预测</div></div>
+    <div class="card-body">
+      <div class="harvest-card">
+        <div>预测产量</div>
+        <div><span class="harvest-yield">712</span> <span class="harvest-unit">kg/亩</span></div>
+        <div class="harvest-range">预测区间：680–750 kg/亩（置信度85%）</div>
+      </div>
+      <div style="display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap;">
+        <div style="flex:1;min-width:80px;background:#0A1520;border-radius:6px;padding:10px;text-align:center;border:1px solid #2A4F7C;">
+          <div style="font-size:10px;color:#7A9BB8;">预测总产</div>
+          <div style="font-size:16px;font-weight:700;color:#fff;">233.5吨</div>
+        </div>
+        <div style="flex:1;min-width:80px;background:#0A1520;border-radius:6px;padding:10px;text-align:center;border:1px solid #2A4F7C;">
+          <div style="font-size:10px;color:#7A9BB8;">较去年</div>
+          <div style="font-size:16px;font-weight:700;color:#00D4AA;">+3.2%</div>
+        </div>
+        <div style="flex:1;min-width:80px;background:#0A1520;border-radius:6px;padding:10px;text-align:center;border:1px solid #2A4F7C;">
+          <div style="font-size:10px;color:#7A9BB8;">预测精度</div>
+          <div style="font-size:16px;font-weight:700;color:#4A90D9;">±8%</div>
+        </div>
+      </div>
+      <div style="font-size:12px;color:#7A9BB8;margin-bottom:8px;">推荐收获窗口期：</div>
+      <div class="harvest-timeline">
+        <div class="harvest-window best">
+          <div class="win-label">🌟 最佳</div>
+          <div class="win-date">10月3日–7日</div>
+        </div>
+        <div class="harvest-window">
+          <div class="win-label">可行</div>
+          <div class="win-date">9月28日–10月2日</div>
+        </div>
+        <div class="harvest-window">
+          <div class="win-label">可行</div>
+          <div class="win-date">10月8日–12日</div>
+        </div>
+      </div>
+      <button class="btn" style="width:100%;margin-top:12px;">📜 生成年度种植报告</button>
+    </div>
+  </div>
+
+</div>
+
+<script>
+document.querySelectorAll('.tab-btn').forEach(btn => {
+  btn.addEventListener('click', function() {
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+    this.classList.add('active');
+  });
+});
+</script>
+</body>
+</html>

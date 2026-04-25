@@ -1,0 +1,506 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TSADS 2027 — 应急减灾与数据报表</title>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body { background: #0D1B2A; color: #E8F0F8; font-family: "Microsoft YaHei", sans-serif; min-height: 100vh; }
+:root { --primary: #4A90D9; --primary-light: #7AB8F5; --accent: #00D4AA; --warn: #F5A623; --danger: #E74C3C; --bg-card: #162B47; --bg-card2: #1A3557; --border: #2A4F7C; --text-muted: #7A9BB8; }
+.panel-header { display:flex; justify-content:space-between; align-items:center; padding:16px 24px; background:#162B47; border-bottom:1px solid var(--border); position:sticky; top:0; z-index:100; }
+.panel-header h1 { font-size:20px; font-weight:700; color:var(--primary-light); display:flex; align-items:center; gap:10px; }
+.panel-header h1 span { font-size:12px; color:var(--text-muted); font-weight:400; }
+.header-actions { display:flex; gap:12px; }
+.btn { padding:7px 18px; border-radius:6px; border:1px solid var(--primary); background:transparent; color:var(--primary-light); cursor:pointer; font-size:13px; transition:all 0.2s; }
+.btn:hover { background:rgba(74,144,217,0.15); box-shadow:0 0 15px rgba(74,144,217,0.4); }
+.btn-primary { background:var(--primary); color:#fff; border-color:var(--primary); }
+.btn-primary:hover { background:var(--primary-light); }
+.btn-danger { background:rgba(231,76,60,0.15); color:#E74C3C; border-color:#E74C3C; }
+.btn-danger:hover { background:rgba(231,76,60,0.25); }
+.top-nav { display:flex; gap:0; background:#0F2035; border-bottom:1px solid var(--border); padding:0 24px; overflow-x:auto; }
+.top-nav .tab-btn { padding:12px 20px; background:none; border:none; color:var(--text-muted); cursor:pointer; font-size:14px; border-bottom:2px solid transparent; white-space:nowrap; transition:all 0.2s; }
+.top-nav .tab-btn.active { color:var(--primary-light); border-bottom-color:var(--primary); }
+.main-grid { display:grid; grid-template-columns:1fr 1fr 1fr; gap:16px; padding:20px; }
+.card { background:var(--bg-card); border:1px solid var(--border); border-radius:10px; overflow:hidden; }
+.card-title { padding:12px 16px; font-size:13px; font-weight:600; color:var(--primary-light); background:var(--bg-card2); border-bottom:1px solid var(--border); display:flex; justify-content:space-between; align-items:center; }
+.card-title .subtitle { font-size:11px; color:var(--text-muted); font-weight:400; }
+.card-body { padding:16px; }
+.card-full { grid-column:1 / -1; }
+.overflow-y { max-height:320px; overflow-y:auto; }
+::-webkit-scrollbar { width:4px; } ::-webkit-scrollbar-thumb { background:var(--border); border-radius:2px; }
+
+/* 应急态势 */
+.emergency-hero {
+  padding:20px; border-radius:10px; margin-bottom:16px;
+  background:linear-gradient(135deg,rgba(231,76,60,0.15),rgba(245,166,35,0.08));
+  border:1px solid rgba(231,76,60,0.3);
+  display:flex; align-items:center; gap:20px;
+}
+.emergency-level {
+  width:80px; height:80px; border-radius:50%;
+  display:flex; flex-direction:column; align-items:center; justify-content:center;
+  border:3px solid #E74C3C; background:rgba(231,76,60,0.15); flex-shrink:0;
+}
+.emergency-level .level-num { font-size:28px; font-weight:700; color:#E74C3C; line-height:1; }
+.emergency-level .level-label { font-size:10px; color:#E74C3C; margin-top:2px; }
+.emergency-info { flex:1; }
+.emergency-title { font-size:18px; font-weight:700; color:#E74C3C; }
+.emergency-desc { font-size:12px; color:var(--text-muted); margin-top:6px; line-height:1.8; }
+.emergency-actions { display:flex; flex-direction:column; gap:8px; }
+
+/* 灾害统计 */
+.disaster-stats { display:grid; grid-template-columns:repeat(4,1fr); gap:10px; margin-bottom:16px; }
+.disaster-stat { text-align:center; padding:14px 8px; background:var(--bg-card2); border-radius:8px; border:1px solid var(--border); }
+.disaster-stat .val { font-size:24px; font-weight:700; }
+.disaster-stat .label { font-size:10px; color:var(--text-muted); margin-top:4px; }
+.disaster-stat.flood .val { color:#3498DB; }
+.disaster-stat.drought .val { color:#F5A623; }
+.disaster-stat.pest .val { color:#9B59B6; }
+.disaster-stat.wind .val { color:#E74C3C; }
+
+/* 灾情上报 */
+.report-list { display:flex; flex-direction:column; gap:10px; }
+.report-item { display:flex; gap:12px; padding:12px; background:#0A1520; border-radius:8px; border:1px solid; }
+.report-item.danger { border-color:rgba(231,76,60,0.4); }
+.report-item.warn { border-color:rgba(245,166,35,0.4); }
+.report-item.info { border-color:rgba(74,144,217,0.4); }
+.report-icon { font-size:28px; flex-shrink:0; }
+.report-body { flex:1; }
+.report-title { font-size:13px; font-weight:600; color:#fff; }
+.report-meta { font-size:11px; color:var(--text-muted); margin-top:4px; display:flex; gap:12px; flex-wrap:wrap; }
+.report-tag { padding:2px 8px; border-radius:10px; font-size:10px; }
+.report-tag.red { background:rgba(231,76,60,0.2); color:#E74C3C; }
+.report-tag.orange { background:rgba(245,166,35,0.2); color:#F5A623; }
+.report-tag.blue { background:rgba(74,144,217,0.2); color:#7AB8F5; }
+.report-tag.green { background:rgba(0,212,170,0.2); color:#00D4AA; }
+
+/* 救灾方案 */
+.plan-grid { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+.plan-card { padding:14px; background:#0A1520; border-radius:8px; border:1px solid var(--border); }
+.plan-card .plan-icon { font-size:24px; margin-bottom:8px; }
+.plan-card .plan-name { font-size:13px; font-weight:700; color:#fff; }
+.plan-card .plan-steps { font-size:11px; color:var(--text-muted); margin-top:6px; line-height:1.8; }
+.plan-card .plan-drug { font-size:11px; color:var(--accent); margin-top:4px; }
+
+/* 保险理赔 */
+.insurance-card { padding:14px; background:#0A1520; border-radius:8px; border:1px solid var(--border); margin-bottom:10px; }
+.insurance-header { display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; }
+.insurance-name { font-size:13px; font-weight:700; color:#fff; }
+.insurance-status { padding:2px 8px; border-radius:10px; font-size:10px; }
+.insurance-status.pending { background:rgba(245,166,35,0.15); color:#F5A623; }
+.insurance-status.done { background:rgba(0,212,170,0.15); color:#00D4AA; }
+
+/* 数据总览 */
+.data-kpi { display:grid; grid-template-columns:repeat(4,1fr); gap:10px; margin-bottom:16px; }
+.data-kpi-item { text-align:center; padding:16px 8px; background:var(--bg-card2); border-radius:8px; border:1px solid var(--border); }
+.data-kpi-item .val { font-size:28px; font-weight:700; color:var(--primary-light); }
+.data-kpi-item .label { font-size:11px; color:var(--text-muted); margin-top:4px; }
+.data-kpi-item .sub { font-size:10px; color:var(--accent); margin-top:2px; }
+
+/* 报表下载 */
+.report-download { display:grid; grid-template-columns:repeat(4,1fr); gap:10px; }
+.download-card { padding:16px; background:#0A1520; border-radius:8px; border:1px solid var(--border); text-align:center; cursor:pointer; transition:all 0.2s; }
+.download-card:hover { border-color:var(--primary); background:rgba(74,144,217,0.08); }
+.download-icon { font-size:32px; margin-bottom:8px; }
+.download-name { font-size:12px; font-weight:600; color:#fff; margin-bottom:4px; }
+.download-meta { font-size:10px; color:var(--text-muted); }
+
+/* API数据共享 */
+.api-list { display:flex; flex-direction:column; gap:8px; }
+.api-item { display:flex; align-items:center; gap:10px; padding:10px 12px; background:#0A1520; border-radius:6px; border:1px solid var(--border); }
+.api-method { padding:2px 8px; border-radius:4px; font-size:10px; font-weight:700; flex-shrink:0; }
+.api-method.get { background:rgba(0,212,170,0.15); color:#00D4AA; }
+.api-method.post { background:rgba(74,144,217,0.15); color:#7AB8F5; }
+.api-path { flex:1; font-size:12px; color:#fff; font-family:monospace; }
+.api-status { font-size:11px; padding:2px 8px; border-radius:10px; }
+.api-status.active { background:rgba(0,212,170,0.15); color:#00D4AA; }
+.api-status.test { background:rgba(245,166,35,0.15); color:#F5A623; }
+
+/* 灾情地图 */
+.disaster-map {
+  height:260px; background:linear-gradient(135deg,#0A1520,#0F2035);
+  border-radius:8px; border:1px solid var(--border);
+  position:relative; overflow:hidden;
+}
+.map-bg { position:absolute;inset:0; background-image:linear-gradient(rgba(74,144,217,0.08) 1px,transparent 1px),linear-gradient(90deg,rgba(74,144,217,0.08) 1px,transparent 1px); background-size:40px 40px; }
+.disaster-marker { position:absolute; width:24px; height:24px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:12px; cursor:pointer; z-index:5; animation:blink 2s infinite; }
+.disaster-marker.flood { background:rgba(52,152,219,0.6); border:2px solid #3498DB; }
+.disaster-marker.drought { background:rgba(245,166,35,0.6); border:2px solid #F5A623; }
+.disaster-marker.pest { background:rgba(155,89,182,0.6); border:2px solid #9B59B6; }
+@keyframes blink { 0%,100% { opacity:1; transform:scale(1); } 50% { opacity:0.7; transform:scale(1.15); } }
+.map-legend2 { position:absolute; bottom:10px; left:10px; background:rgba(13,27,42,0.9); border-radius:6px; padding:8px 12px; border:1px solid var(--border); display:flex; gap:10px; font-size:10px; color:var(--text-muted); }
+</style>
+</head>
+<body>
+
+<header class="panel-header">
+  <h1>
+    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#E74C3C" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+    TSADS 2027 — 应急减灾与数据资产
+    <span>PC端 · 模块13/14</span>
+  </h1>
+  <div class="header-actions">
+    <button class="btn btn-danger">🚨 启动应急响应</button>
+    <button class="btn">📊 导出报表</button>
+    <button class="btn btn-primary">📡 指挥调度</button>
+  </div>
+</header>
+
+<nav class="top-nav">
+  <button class="tab-btn active">🚨 应急减灾管理</button>
+  <button class="tab-btn">📊 数据资产报表</button>
+  <button class="tab-btn">🔗 数据共享API</button>
+</nav>
+
+<div class="main-grid">
+
+  <!-- ===== 应急态势 ===== -->
+  <div class="card card-full">
+    <div class="card-title">🚨 应急指挥态势图<div class="subtitle">天津全域 · 当前应急等级：三级（黄色）</div></div>
+    <div class="card-body">
+      <div style="display:grid;grid-template-columns:1fr 320px;gap:16px;">
+        <div class="disaster-map">
+          <div class="map-bg"></div>
+          <!-- 灾情标注 -->
+          <div class="disaster-marker flood" style="left:100px;top:60px;" title="宁河洪涝">🌊</div>
+          <div class="disaster-marker drought" style="left:280px;top:80px;" title="武清干旱">🏜️</div>
+          <div class="disaster-marker pest" style="left:450px;top:50px;" title="宝坻病虫害">🐛</div>
+          <div class="disaster-marker drought" style="left:550px;top:120px;" title="蓟州干旱">🏜️</div>
+          <div class="disaster-marker flood" style="left:350px;top:150px;" title="静海积水">🌧️</div>
+          <!-- 防控力量 -->
+          <div style="position:absolute;left:180px;top:40px;display:flex;align-items:center;gap:6px;background:rgba(13,27,42,0.9);border-radius:6px;padding:6px 10px;border:1px solid #4A90D9;z-index:10;">
+            <span style="font-size:14px;">🚁</span>
+            <div>
+              <div style="font-size:11px;font-weight:600;color:#7AB8F5;">应急飞防队</div>
+              <div style="font-size:10px;color:#7A9BB8;">12架无人机 · 就位</div>
+            </div>
+          </div>
+          <div style="position:absolute;left:380px;top:30px;display:flex;align-items:center;gap:6px;background:rgba(13,27,42,0.9);border-radius:6px;padding:6px 10px;border:1px solid #00D4AA;z-index:10;">
+            <span style="font-size:14px;">🚜</span>
+            <div>
+              <div style="font-size:11px;font-weight:600;color:#00D4AA;">应急灌溉队</div>
+              <div style="font-size:10px;color:#7A9BB8;">8台设备 · 就位</div>
+            </div>
+          </div>
+          <div class="map-legend2">
+            <div style="display:flex;align-items:center;gap:4px;"><div style="width:10px;height:10px;border-radius:50%;background:#3498DB;"></div>洪涝</div>
+            <div style="display:flex;align-items:center;gap:4px;"><div style="width:10px;height:10px;border-radius:50%;background:#F5A623;"></div>干旱</div>
+            <div style="display:flex;align-items:center;gap:4px;"><div style="width:10px;height:10px;border-radius:50%;background:#9B59B6;"></div>病虫害</div>
+          </div>
+        </div>
+        <div>
+          <div class="emergency-hero" style="margin-bottom:14px;">
+            <div class="emergency-level"><div class="level-num">III</div><div class="level-label">黄色</div></div>
+            <div class="emergency-info">
+              <div class="emergency-title">暴雨+洪涝三级响应</div>
+              <div class="emergency-desc">受强降雨影响，宁河、静海局部出现农田积水。建议启动三级应急响应，调派应急飞防队执行排涝+病虫害防控任务。</div>
+            </div>
+            <div class="emergency-actions">
+              <button class="btn btn-danger" style="font-size:12px;">🚨 升级响应</button>
+              <button class="btn" style="font-size:12px;">📞 调度指挥</button>
+            </div>
+          </div>
+          <div class="disaster-stats">
+            <div class="disaster-stat flood"><div class="val">12</div><div class="label">受灾地块</div></div>
+            <div class="disaster-stat drought"><div class="val">18</div><div class="label">干旱地块</div></div>
+            <div class="disaster-stat pest"><div class="val">38</div><div class="label">病虫害</div></div>
+            <div class="disaster-stat wind"><div class="val">5</div><div class="label">风灾地块</div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 灾情上报 -->
+  <div class="card">
+    <div class="card-title">📋 灾情上报<div class="subtitle">农户APP实时上报 · 待处理</div></div>
+    <div class="card-body overflow-y">
+      <div class="report-list">
+        <div class="report-item danger">
+          <div class="report-icon">🌊</div>
+          <div class="report-body">
+            <div class="report-title">宁河七里海农田积水</div>
+            <div class="report-meta">
+              <span>📍 七里海镇J-042</span>
+              <span>👤 李春华</span>
+              <span>🕐 6月18日 08:15</span>
+            </div>
+            <div style="display:flex;gap:6px;margin-top:6px;flex-wrap:wrap;">
+              <span class="report-tag red">🔴 重度</span>
+              <span class="report-tag orange">🌊 洪涝</span>
+              <span class="report-tag blue">需排涝+无人机打药</span>
+            </div>
+          </div>
+          <button class="btn btn-primary" style="font-size:11px;padding:5px 10px;flex-shrink:0;">响应</button>
+        </div>
+        <div class="report-item danger">
+          <div class="report-icon">🏜️</div>
+          <div class="report-body">
+            <div class="report-title">武清崔黄口严重干旱</div>
+            <div class="report-meta">
+              <span>📍 崔黄口镇W-115</span>
+              <span>👤 孙秀英</span>
+              <span>🕐 6月17日 14:30</span>
+            </div>
+            <div style="display:flex;gap:6px;margin-top:6px;flex-wrap:wrap;">
+              <span class="report-tag red">🔴 重度</span>
+              <span class="report-tag orange">🏜️ 干旱</span>
+              <span class="report-tag blue">需紧急灌溉</span>
+            </div>
+          </div>
+          <button class="btn btn-primary" style="font-size:11px;padding:5px 10px;flex-shrink:0;">响应</button>
+        </div>
+        <div class="report-item warn">
+          <div class="report-icon">🐛</div>
+          <div class="report-body">
+            <div class="report-title">宝坻林亭口发现稻纵卷叶螟</div>
+            <div class="report-meta">
+              <span>📍 林亭口镇T-089</span>
+              <span>👤 张建设</span>
+              <span>🕐 6月16日 10:00</span>
+            </div>
+            <div style="display:flex;gap:6px;margin-top:6px;flex-wrap:wrap;">
+              <span class="report-tag orange">🟡 中度</span>
+              <span class="report-tag blue">🐛 虫害</span>
+              <span class="report-tag blue">需飞防打药</span>
+            </div>
+          </div>
+          <button class="btn" style="font-size:11px;padding:5px 10px;flex-shrink:0;">详情</button>
+        </div>
+        <div class="report-item info">
+          <div class="report-icon">🌧️</div>
+          <div class="report-body">
+            <div class="report-title">静海双塘大棚薄膜破损</div>
+            <div class="report-meta">
+              <span>📍 双塘镇G-056</span>
+              <span>👤 王大成</span>
+              <span>🕐 6月15日 09:00</span>
+            </div>
+            <div style="display:flex;gap:6px;margin-top:6px;flex-wrap:wrap;">
+              <span class="report-tag blue">🔵 轻度</span>
+              <span class="report-tag green">✅ 已响应</span>
+            </div>
+          </div>
+          <button class="btn" style="font-size:11px;padding:5px 10px;flex-shrink:0;">详情</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 救灾方案 -->
+  <div class="card">
+    <div class="card-title">🛠️ 救灾方案库<div class="subtitle">标准化应急预案</div></div>
+    <div class="card-body overflow-y">
+      <div class="plan-grid">
+        <div class="plan-card">
+          <div class="plan-icon">🌊</div>
+          <div class="plan-name">洪涝救灾方案</div>
+          <div class="plan-steps">
+            ① 开沟排水（24h内）<br>
+            ② 无人机飞防消毒<br>
+            ③ 追施叶面肥促恢复<br>
+            ④ 补种改种指导
+          </div>
+          <div class="plan-drug">关键药剂：恶霉灵+磷酸二氢钾</div>
+        </div>
+        <div class="plan-card">
+          <div class="plan-icon">🏜️</div>
+          <div class="plan-name">干旱救灾方案</div>
+          <div class="plan-steps">
+            ① 紧急灌溉（20-30L/亩）<br>
+            ② 覆盖保墒（稻草/地膜）<br>
+            ③ 叶面保水剂喷施<br>
+            ④ 调整播期（严重时）
+          </div>
+          <div class="plan-drug">联动：应急灌溉队+水务部门</div>
+        </div>
+        <div class="plan-card">
+          <div class="plan-icon">🐛</div>
+          <div class="plan-name">虫害防控方案</div>
+          <div class="plan-steps">
+            ① 无人机飞防（优先）<br>
+            ② 生物农药+化学农药<br>
+            ③ 灯光诱杀辅助<br>
+            ④ 释放天敌昆虫
+          </div>
+          <div class="plan-drug">推荐：氯虫苯甲酰胺+Bt生物剂</div>
+        </div>
+        <div class="plan-card">
+          <div class="plan-icon">🌪️</div>
+          <div class="plan-name">风灾应急方案</div>
+          <div class="plan-steps">
+            ① 倒伏扶正（黄金48h）<br>
+            ② 清园消毒防病<br>
+            ③ 追施恢复肥<br>
+            ④ 农业保险报案
+          </div>
+          <div class="plan-drug">联动：农业保险公司</div>
+        </div>
+      </div>
+      <button class="btn btn-primary" style="width:100%;margin-top:12px;">🤖 AI生成定制方案</button>
+    </div>
+  </div>
+
+  <!-- 保险理赔 -->
+  <div class="card">
+    <div class="card-title">📄 保险理赔支持<div class="subtitle">灾情数据自动归档 · 保险直连</div></div>
+    <div class="card-body overflow-y">
+      <div class="insurance-card">
+        <div class="insurance-header">
+          <div class="insurance-name">张建设 · 宝坻林亭口T-089</div>
+          <span class="insurance-status pending">待理赔</span>
+        </div>
+        <div style="font-size:11px;color:var(--text-muted);line-height:1.8;">
+          <div>灾害类型：干旱 · 受灾面积：128亩</div>
+          <div>申报时间：6月17日 | 保险公司：太平洋保险</div>
+          <div style="margin-top:6px;padding:6px 8px;background:rgba(0,212,170,0.06);border-radius:4px;font-size:10px;">
+            📊 自动归档数据：含水量记录、NDVI时间序列、气象数据、遥感影像对比
+          </div>
+          <div style="display:flex;gap:6px;margin-top:8px;">
+            <button class="btn btn-primary" style="flex:1;font-size:11px;padding:5px 10px;">📥 下载证明材料</button>
+            <button class="btn" style="flex:1;font-size:11px;padding:5px 10px;">📤 提交理赔</button>
+          </div>
+        </div>
+      </div>
+      <div class="insurance-card">
+        <div class="insurance-header">
+          <div class="insurance-name">李春华 · 宁河七里海J-042</div>
+          <span class="insurance-status done">已结案</span>
+        </div>
+        <div style="font-size:11px;color:var(--text-muted);line-height:1.8;">
+          <div>灾害类型：稻飞虱 · 受灾面积：85亩</div>
+          <div>理赔金额：<strong style="color:#00D4AA;">¥42,500</strong> | 已到账</div>
+          <div style="margin-top:4px;color:#7A9BB8;">结案时间：6月10日</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== 数据资产报表 ===== -->
+  <div class="card card-full">
+    <div class="card-title">📊 数据资产总览<div class="subtitle">天津农业数据资产驾驶舱 · 2026年度</div></div>
+    <div class="card-body">
+      <div class="data-kpi">
+        <div class="data-kpi-item"><div class="val">487.3</div><div class="label">作物种植面积（万亩）</div><div class="sub">+3.2% YoY</div></div>
+        <div class="data-kpi-item"><div class="val">1,847</div><div class="label">地块数量</div><div class="sub">+126 YoY</div></div>
+        <div class="data-kpi-item"><div class="val">72</div><div class="label">视频监测站点</div><div class="sub">在线率96%</div></div>
+        <div class="data-kpi-item"><div class="val">347万</div><div class="label">年度数据记录条</div><div class="sub">TB级数据</div></div>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;">
+        <div style="background:#0A1520;border-radius:8px;padding:16px;border:1px solid #2A4F7C;">
+          <div style="font-size:13px;font-weight:700;color:#fff;margin-bottom:10px;">🏭 种植结构分布</div>
+          <div style="display:flex;flex-direction:column;gap:8px;">
+            <div style="display:flex;align-items:center;gap:8px;"><div style="width:60px;font-size:11px;color:#7A9BB8;">水稻</div><div style="flex:1;height:16px;background:#0D1B2A;border-radius:4px;overflow:hidden;"><div style="height:100%;width:72%;background:linear-gradient(90deg,#00D4AA,#4A90D9);border-radius:4px;"></div></div><div style="width:35px;font-size:11px;color:#fff;text-align:right;">72%</div></div>
+            <div style="display:flex;align-items:center;gap:8px;"><div style="width:60px;font-size:11px;color:#7A9BB8;">小麦</div><div style="flex:1;height:16px;background:#0D1B2A;border-radius:4px;overflow:hidden;"><div style="height:100%;width:18%;background:linear-gradient(90deg,#F5A623,#E67E22);border-radius:4px;"></div></div><div style="width:35px;font-size:11px;color:#fff;text-align:right;">18%</div></div>
+            <div style="display:flex;align-items:center;gap:8px;"><div style="width:60px;font-size:11px;color:#7A9BB8;">蔬菜</div><div style="flex:1;height:16px;background:#0D1B2A;border-radius:4px;overflow:hidden;"><div style="height:100%;width:10%;background:linear-gradient(90deg,#9B59B6,#8E44AD);border-radius:4px;"></div></div><div style="width:35px;font-size:11px;color:#fff;text-align:right;">10%</div></div>
+          </div>
+        </div>
+        <div style="background:#0A1520;border-radius:8px;padding:16px;border:1px solid #2A4F7C;">
+          <div style="font-size:13px;font-weight:700;color:#fff;margin-bottom:10px;">📈 年度产量统计</div>
+          <div style="display:flex;flex-direction:column;gap:8px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;padding:6px 0;border-bottom:1px solid rgba(42,79,124,0.3);">
+              <span style="font-size:11px;color:#7A9BB8;">水稻总产量</span><span style="font-size:14px;font-weight:700;color:#00D4AA;">36.5万吨</span>
+            </div>
+            <div style="display:flex;justify-content:space-between;align-items:center;padding:6px 0;border-bottom:1px solid rgba(42,79,124,0.3);">
+              <span style="font-size:11px;color:#7A9BB8;">预测产量</span><span style="font-size:14px;font-weight:700;color:#4A90D9;">38.7万吨</span>
+            </div>
+            <div style="display:flex;justify-content:space-between;align-items:center;padding:6px 0;">
+              <span style="font-size:11px;color:#7A9BB8;">预测增幅</span><span style="font-size:14px;font-weight:700;color:#F5A623;">+6.0%</span>
+            </div>
+          </div>
+        </div>
+        <div style="background:#0A1520;border-radius:8px;padding:16px;border:1px solid #2A4F7C;">
+          <div style="font-size:13px;font-weight:700;color:#fff;margin-bottom:10px;">💰 投入产出比</div>
+          <div style="display:flex;flex-direction:column;gap:8px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;padding:6px 0;border-bottom:1px solid rgba(42,79,124,0.3);">
+              <span style="font-size:11px;color:#7A9BB8;">总投入</span><span style="font-size:14px;font-weight:700;color:#E74C3C;">¥12.8亿</span>
+            </div>
+            <div style="display:flex;justify-content:space-between;align-items:center;padding:6px 0;border-bottom:1px solid rgba(42,79,124,0.3);">
+              <span style="font-size:11px;color:#7A9BB8;">总产值</span><span style="font-size:14px;font-weight:700;color:#00D4AA;">¥28.6亿</span>
+            </div>
+            <div style="display:flex;justify-content:space-between;align-items:center;padding:6px 0;">
+              <span style="font-size:11px;color:#7A9BB8;">ROI</span><span style="font-size:14px;font-weight:700;color:#F5A623;">223%</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 报表下载 -->
+  <div class="card">
+    <div class="card-title">📥 报表导出<div class="subtitle">年度数据报告 · 支持PDF/Excel</div></div>
+    <div class="card-body">
+      <div class="report-download">
+        <div class="download-card">
+          <div class="download-icon">📊</div>
+          <div class="download-name">年度种植报告</div>
+          <div class="download-meta">PDF · 自动生成</div>
+        </div>
+        <div class="download-card">
+          <div class="download-icon">🌾</div>
+          <div class="download-name">产量预测报告</div>
+          <div class="download-meta">PDF+Excel</div>
+        </div>
+        <div class="download-card">
+          <div class="download-icon">💰</div>
+          <div class="download-name">成本收益明细</div>
+          <div class="download-meta">Excel · 支持自定义</div>
+        </div>
+        <div class="download-card">
+          <div class="download-icon">🐛</div>
+          <div class="download-name">病虫害统计</div>
+          <div class="download-meta">Excel · 月报/年报</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- API数据共享 -->
+  <div class="card">
+    <div class="card-title">🔗 数据共享API<div class="subtitle">权限开放 · 供第三方系统调用</div></div>
+    <div class="card-body overflow-y">
+      <div class="api-list">
+        <div class="api-item">
+          <span class="api-method get">GET</span>
+          <span class="api-path">/api/v1/ndvi/{region}</span>
+          <span class="api-status active">已开放</span>
+        </div>
+        <div class="api-item">
+          <span class="api-method get">GET</span>
+          <span class="api-path">/api/v1/weather/forecast</span>
+          <span class="api-status active">已开放</span>
+        </div>
+        <div class="api-item">
+          <span class="api-method get">GET</span>
+          <span class="api-path">/api/v1/soil/moisture/{site_id}</span>
+          <span class="api-status test">测试中</span>
+        </div>
+        <div class="api-item">
+          <span class="api-method post">POST</span>
+          <span class="api-path">/api/v1/alert/report</span>
+          <span class="api-status active">已开放</span>
+        </div>
+        <div class="api-item">
+          <span class="api-method get">GET</span>
+          <span class="api-path">/api/v1/yield/predict/{farmland_id}</span>
+          <span class="api-status test">测试中</span>
+        </div>
+      </div>
+      <button class="btn btn-primary" style="width:100%;margin-top:12px;">🔑 申请API密钥</button>
+    </div>
+  </div>
+
+</div>
+
+<script>
+document.querySelectorAll('.tab-btn').forEach(btn => {
+  btn.addEventListener('click', function() {
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+    this.classList.add('active');
+  });
+});
+</script>
+</body>
+</html>

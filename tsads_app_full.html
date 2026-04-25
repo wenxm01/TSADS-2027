@@ -1,0 +1,803 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TSADS 2027 — APP端「我的田块」</title>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body { background: #0D1B2A; color: #E8F0F8; font-family: "Microsoft YaHei", sans-serif; display:flex; justify-content:center; padding:20px; min-height:100vh; }
+:root { --primary: #4A90D9; --primary-light: #7AB8F5; --accent: #00D4AA; --warn: #F5A623; --danger: #E74C3C; --bg-card: #162B47; --bg-card2: #1A3557; --border: #2A4F7C; --text-muted: #7A9BB8; }
+
+/* APP容器模拟手机屏幕 */
+.app-container {
+  width: 390px; min-height: 780px;
+  background: #0D1B2A;
+  border-radius: 44px; border: 3px solid #2A4F7C;
+  overflow: hidden; position: relative;
+  box-shadow: 0 20px 60px rgba(0,0,0,0.5);
+}
+
+/* 状态栏 */
+.status-bar { display:flex; justify-content:space-between; align-items:center; padding:8px 24px 4px; font-size:11px; color:#fff; font-weight:600; }
+.status-bar .time { font-weight:700; }
+.status-icons { display:flex; gap:4px; align-items:center; }
+
+/* 顶部标题栏 */
+.app-header {
+  display:flex; justify-content:space-between; align-items:center;
+  padding:8px 20px 12px; background:#0D1B2A;
+}
+.app-header .location { display:flex; align-items:center; gap:4px; font-size:15px; font-weight:700; color:#fff; }
+.app-header .location-icon { font-size:18px; }
+.header-actions { display:flex; gap:12px; }
+.header-icon { font-size:22px; cursor:pointer; }
+
+/* Tab切换 */
+.tab-bar {
+  display:flex; justify-content:space-around;
+  background:#162B47; padding:8px 0;
+  border-top:1px solid #2A4F7C;
+  position:sticky; bottom:0; z-index:50;
+}
+.tab-item { display:flex; flex-direction:column; align-items:center; gap:3px; cursor:pointer; padding:4px 12px; border-radius:8px; transition:all 0.2s; }
+.tab-item .tab-icon { font-size:22px; }
+.tab-item .tab-label { font-size:10px; color:var(--text-muted); }
+.tab-item.active { color:var(--primary-light); }
+.tab-item.active .tab-label { color:var(--primary-light); }
+
+/* 页面内容 */
+.page { padding:0 16px 80px; overflow-y:auto; min-height:calc(100vh - 180px); }
+.page::-webkit-scrollbar { width:0; }
+
+/* Tab内容 */
+.page-title { font-size:17px; font-weight:700; color:#fff; margin:12px 0 10px; display:flex; justify-content:space-between; align-items:center; }
+.page-title .more { font-size:12px; color:var(--text-muted); cursor:pointer; }
+
+/* 卡片 */
+.app-card { background:var(--bg-card); border:1px solid var(--border); border-radius:16px; padding:14px; margin-bottom:12px; }
+.app-card-title { font-size:13px; font-weight:600; color:var(--primary-light); margin-bottom:10px; display:flex; justify-content:space-between; align-items:center; }
+
+/* 田块管家首页 */
+.hero-banner {
+  background:linear-gradient(135deg,rgba(74,144,217,0.3),rgba(0,212,170,0.15));
+  border-radius:16px; padding:16px; margin-bottom:12px;
+  border:1px solid rgba(74,144,217,0.2);
+}
+.hero-top { display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; }
+.hero-date { font-size:12px; color:var(--text-muted); }
+.hero-greeting { font-size:20px; font-weight:700; color:#fff; }
+.hero-sub { font-size:12px; color:var(--text-muted); margin-top:4px; }
+.today-tip { background:rgba(0,212,170,0.1); border:1px solid rgba(0,212,170,0.3); border-radius:10px; padding:10px 12px; margin-top:10px; }
+.today-tip .tip-icon { font-size:14px; }
+.today-tip .tip-text { font-size:12px; color:#fff; margin-top:4px; line-height:1.6; }
+.today-tip .tip-tag { display:inline-block; padding:2px 8px; background:rgba(0,212,170,0.2); color:var(--accent); border-radius:10px; font-size:10px; margin-top:6px; }
+
+/* 健康评分 */
+.health-score { display:flex; align-items:center; gap:12px; padding:12px; background:#0A1520; border-radius:12px; margin-bottom:12px; border:1px solid #2A4F7C; }
+.score-ring { width:56px; height:56px; border-radius:50%; background:conic-gradient(var(--accent) 0% 78%, #2A4F7C 78% 100%); display:flex; align-items:center; justify-content:center; flex-shrink:0; }
+.score-ring-inner { width:44px; height:44px; border-radius:50%; background:#0D1B2A; display:flex; align-items:center; justify-content:center; font-size:16px; font-weight:700; color:var(--accent); }
+.score-info { flex:1; }
+.score-name { font-size:14px; font-weight:700; color:#fff; }
+.score-detail { font-size:11px; color:var(--text-muted); margin-top:4px; line-height:1.8; }
+.score-detail span { color:var(--accent); }
+
+/* 三源健康卡 */
+.source-cards { display:grid; grid-template-columns:1fr 1fr 1fr; gap:8px; margin-bottom:12px; }
+.source-card { background:#0A1520; border-radius:12px; padding:10px 8px; text-align:center; border:1px solid #2A4F7C; }
+.source-card .source-icon { font-size:22px; margin-bottom:4px; }
+.source-card .source-name { font-size:10px; color:var(--text-muted); }
+.source-card .source-val { font-size:16px; font-weight:700; margin-top:4px; }
+.source-card .source-val.good { color:var(--accent); }
+.source-card .source-val.warn { color:var(--warn); }
+.source-card .source-val.bad { color:var(--danger); }
+
+/* 快捷入口 */
+.quick-actions { display:grid; grid-template-columns:repeat(4,1fr); gap:10px; margin-bottom:12px; }
+.quick-action { display:flex; flex-direction:column; align-items:center; gap:6px; cursor:pointer; }
+.quick-icon { width:48px; height:48px; border-radius:14px; display:flex; align-items:center; justify-content:center; font-size:22px; }
+.quick-icon.blue { background:rgba(74,144,217,0.2); }
+.quick-icon.green { background:rgba(0,212,170,0.2); }
+.quick-icon.orange { background:rgba(245,166,35,0.2); }
+.quick-icon.purple { background:rgba(155,89,182,0.2); }
+.quick-label { font-size:10px; color:var(--text-muted); text-align:center; }
+
+/* 视频站 */
+.video-station { background:#0A1520; border-radius:12px; overflow:hidden; border:1px solid #2A4F7C; margin-bottom:12px; }
+.video-thumb { height:160px; background:linear-gradient(135deg,#0A1520,#1A3557); display:flex; align-items:center; justify-content:center; position:relative; overflow:hidden; }
+.video-thumb::before { content:''; position:absolute; top:0; left:-100%; width:200%; height:100%; background:repeating-linear-gradient(90deg, transparent, transparent 20px, rgba(0,212,170,0.05) 20px, rgba(0,212,170,0.05) 40px); animation:scanline 8s linear infinite; }
+@keyframes scanline { 0% { transform:translateX(0); } 100% { transform:translateX(50%); } }
+.video-overlay { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:8px; }
+.video-play { width:44px; height:44px; border-radius:50%; background:rgba(0,212,170,0.3); backdrop-filter:blur(4px); display:flex; align-items:center; justify-content:center; font-size:20px; border:2px solid var(--accent); }
+.video-station-name { font-size:12px; color:#fff; font-weight:600; }
+.video-station-sub { font-size:10px; color:var(--text-muted); }
+.video-footer { padding:10px 12px; display:flex; justify-content:space-between; align-items:center; }
+.video-footer .station-name { font-size:13px; font-weight:600; color:#fff; }
+.video-footer .station-location { font-size:11px; color:var(--text-muted); }
+.live-badge { padding:2px 8px; background:rgba(231,76,60,0.2); color:#E74C3C; border-radius:10px; font-size:10px; font-weight:700; animation:live-pulse 1.5s infinite; }
+@keyframes live-pulse { 0%,100% { opacity:1; } 50% { opacity:0.6; } }
+
+/* 预警消息 */
+.alert-item { display:flex; align-items:center; gap:10px; padding:10px; background:#0A1520; border-radius:10px; border:1px solid #2A4F7C; margin-bottom:8px; cursor:pointer; transition:all 0.2s; }
+.alert-item:hover { border-color:var(--primary); }
+.alert-icon { font-size:22px; flex-shrink:0; }
+.alert-body { flex:1; }
+.alert-title { font-size:13px; font-weight:600; color:#fff; }
+.alert-meta { font-size:11px; color:var(--text-muted); margin-top:2px; }
+.alert-time { font-size:10px; color:var(--text-muted); flex-shrink:0; }
+
+/* 遥感三源对比 */
+.compare-viewer { margin-bottom:12px; }
+.compare-tabs { display:flex; gap:6px; margin-bottom:10px; overflow-x:auto; }
+.compare-tab { padding:4px 12px; border-radius:20px; font-size:11px; background:#0A1520; border:1px solid #2A4F7C; color:var(--text-muted); cursor:pointer; white-space:nowrap; }
+.compare-tab.active { background:rgba(74,144,217,0.2); border-color:var(--primary); color:var(--primary-light); }
+.sat-img { height:180px; background:linear-gradient(135deg,#1A3A1A,#2D6B2D); border-radius:12px; display:flex; align-items:center; justify-content:center; overflow:hidden; position:relative; }
+.sat-img-label { position:absolute; top:8px; left:8px; padding:2px 8px; background:rgba(0,0,0,0.6); border-radius:10px; font-size:10px; color:#fff; }
+.ndvi-overlay { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; }
+.ndvi-value { font-size:36px; font-weight:700; color:#fff; text-shadow:0 2px 10px rgba(0,0,0,0.8); }
+.ndvi-value.low { color:#E74C3C; }
+.compare-timeline { display:flex; gap:4px; margin-top:8px; overflow-x:auto; }
+.timeline-thumb { width:50px; flex-shrink:0; }
+.timeline-thumb .thumb-img { height:36px; background:linear-gradient(135deg,#1A3A1A,#2D6B2D); border-radius:6px; display:flex; align-items:center; justify-content:center; font-size:10px; color:#fff; }
+.timeline-thumb .thumb-date { font-size:9px; color:var(--text-muted); text-align:center; margin-top:3px; }
+
+/* AI诊断卡片 */
+.diagnosis-card { background:linear-gradient(135deg,rgba(74,144,217,0.15),rgba(0,212,170,0.1)); border:1px solid rgba(74,144,217,0.3); border-radius:16px; padding:14px; margin-bottom:12px; }
+.diagnosis-header { display:flex; align-items:center; gap:10px; margin-bottom:10px; }
+.diagnosis-icon { font-size:32px; }
+.diagnosis-info { flex:1; }
+.diagnosis-title { font-size:15px; font-weight:700; color:#fff; }
+.diagnosis-sub { font-size:11px; color:var(--text-muted); margin-top:2px; }
+.confidence-badge { padding:3px 10px; background:rgba(0,212,170,0.15); color:var(--accent); border-radius:10px; font-size:11px; font-weight:600; }
+.diagnosis-content { font-size:12px; color:var(--text-muted); line-height:1.8; margin-bottom:10px; }
+.diagnosis-content strong { color:#fff; }
+.diagnosis-action { display:flex; gap:8px; }
+.action-btn { flex:1; padding:8px; border-radius:10px; font-size:12px; font-weight:600; text-align:center; cursor:pointer; }
+.action-btn.primary { background:var(--accent); color:#0D1B2A; }
+.action-btn.secondary { background:#0A1520; border:1px solid #2A4F7C; color:var(--primary-light); }
+
+/* 拍照诊断 */
+.camera-btn { width:100%; padding:20px; border-radius:16px; background:linear-gradient(135deg,rgba(74,144,217,0.2),rgba(0,212,170,0.1)); border:2px dashed #4A90D9; display:flex; flex-direction:column; align-items:center; gap:8px; cursor:pointer; transition:all 0.2s; }
+.camera-btn:hover { border-color:var(--accent); background:rgba(0,212,170,0.1); }
+.camera-icon { font-size:36px; }
+.camera-text { font-size:14px; font-weight:600; color:#fff; }
+.camera-sub { font-size:11px; color:var(--text-muted); }
+
+/* 方案查看 */
+.plan-card { background:#0A1520; border-radius:12px; border:1px solid #2A4F7C; padding:12px; margin-bottom:10px; }
+.plan-header { display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; }
+.plan-name { font-size:14px; font-weight:700; color:#fff; }
+.plan-badge { padding:2px 8px; background:rgba(0,212,170,0.15); color:var(--accent); border-radius:10px; font-size:10px; }
+.plan-row { display:flex; justify-content:space-between; align-items:center; padding:6px 0; border-bottom:1px solid rgba(42,79,124,0.3); font-size:12px; }
+.plan-row:last-child { border-bottom:none; }
+.plan-row-label { color:var(--text-muted); }
+.plan-row-val { color:#fff; font-weight:600; }
+
+/* 农事任务 */
+.task-item { display:flex; align-items:center; gap:10px; padding:10px; background:#0A1520; border-radius:10px; border:1px solid #2A4F7C; margin-bottom:8px; }
+.task-check { width:22px; height:22px; border-radius:50%; border:2px solid var(--primary); flex-shrink:0; display:flex; align-items:center; justify-content:center; cursor:pointer; transition:all 0.2s; font-size:12px; }
+.task-check.done { background:var(--accent); border-color:var(--accent); color:#0D1B2A; }
+.task-body { flex:1; }
+.task-name { font-size:13px; font-weight:600; color:#fff; }
+.task-meta { font-size:11px; color:var(--text-muted); margin-top:2px; }
+.task-type { padding:2px 8px; border-radius:10px; font-size:10px; flex-shrink:0; }
+.task-type.fert { background:rgba(0,212,170,0.15); color:var(--accent); }
+.task-type.irrig { background:rgba(74,144,217,0.15); color:var(--primary-light); }
+.task-type.pest { background:rgba(155,89,182,0.15); color:#9B59B6; }
+
+/* 记录执行 */
+.record-card { background:#0A1520; border-radius:10px; border:1px solid #2A4F7C; padding:12px; margin-bottom:8px; }
+.record-header { display:flex; justify-content:space-between; margin-bottom:6px; }
+.record-type { font-size:12px; font-weight:600; color:#fff; }
+.record-date { font-size:10px; color:var(--text-muted); }
+.record-row { display:flex; justify-content:space-between; font-size:11px; color:var(--text-muted); padding:3px 0; }
+
+/* 农资商城 */
+.product-card { background:#0A1520; border-radius:12px; border:1px solid #2A4F7C; overflow:hidden; margin-bottom:10px; cursor:pointer; transition:all 0.2s; }
+.product-card:hover { border-color:var(--primary); }
+.product-img { height:120px; background:linear-gradient(135deg,#1A3557,#2A4F7C); display:flex; align-items:center; justify-content:center; font-size:40px; }
+.product-info { padding:10px 12px; }
+.product-name { font-size:13px; font-weight:600; color:#fff; }
+.product-meta { font-size:11px; color:var(--text-muted); margin-top:4px; }
+.product-price { display:flex; justify-content:space-between; align-items:center; margin-top:8px; }
+.product-price .price { font-size:16px; font-weight:700; color:var(--accent); }
+.product-price .unit { font-size:10px; color:var(--text-muted); }
+.add-cart { padding:4px 12px; background:rgba(74,144,217,0.2); border:1px solid var(--primary); border-radius:20px; font-size:11px; color:var(--primary-light); cursor:pointer; }
+
+/* 我的页面 */
+.profile-card { background:linear-gradient(135deg,rgba(74,144,217,0.2),rgba(0,212,170,0.1)); border-radius:16px; padding:20px; margin-bottom:12px; text-align:center; border:1px solid rgba(74,144,217,0.2); }
+.profile-avatar { width:64px; height:64px; border-radius:50%; background:linear-gradient(135deg,#1A3557,#2A4F7C); border:3px solid var(--primary); margin:0 auto 10px; display:flex; align-items:center; justify-content:center; font-size:28px; }
+.profile-name { font-size:18px; font-weight:700; color:#fff; }
+.profile-role { font-size:12px; color:var(--text-muted); margin-top:4px; }
+.profile-stats { display:flex; justify-content:center; gap:20px; margin-top:12px; }
+.profile-stat { text-align:center; }
+.profile-stat .val { font-size:16px; font-weight:700; color:var(--primary-light); }
+.profile-stat .label { font-size:10px; color:var(--text-muted); margin-top:2px; }
+
+/* 设置列表 */
+.setting-list { display:flex; flex-direction:column; gap:2px; }
+.setting-item { display:flex; align-items:center; gap:12px; padding:12px 14px; background:#162B47; cursor:pointer; transition:all 0.2s; }
+.setting-item:first-child { border-radius:12px 12px 0 0; }
+.setting-item:last-child { border-radius:0 0 12px 12px; }
+.setting-item:hover { background:#1A3557; }
+.setting-icon { font-size:20px; flex-shrink:0; }
+.setting-text { flex:1; font-size:14px; color:#fff; }
+.setting-arrow { font-size:14px; color:var(--text-muted); }
+.setting-badge { padding:2px 8px; background:rgba(231,76,60,0.2); color:#E74C3C; border-radius:10px; font-size:10px; }
+
+/* 追溯码 */
+.trace-qr { display:flex; align-items:center; gap:12px; padding:12px; background:#0A1520; border-radius:12px; border:1px solid #2A4F7C; margin-bottom:12px; }
+.qr-box { width:56px; height:56px; background:#fff; border-radius:8px; display:flex; align-items:center; justify-content:center; flex-shrink:0; }
+.qr-info { flex:1; }
+.qr-title { font-size:13px; font-weight:600; color:#fff; }
+.qr-id { font-size:11px; color:var(--accent); font-family:monospace; margin-top:2px; }
+</style>
+</head>
+<body>
+
+<div class="app-container">
+
+  <!-- 状态栏 -->
+  <div class="status-bar">
+    <span class="time">9:41</span>
+    <div class="status-icons">
+      <span>📶</span><span>🔋 87%</span>
+    </div>
+  </div>
+
+  <!-- 顶部 -->
+  <div class="app-header">
+    <div class="location">
+      <span class="location-icon">📍</span>
+      <span>宝坻区 · 林亭口</span>
+    </div>
+    <div class="header-actions">
+      <span class="header-icon">🔔</span>
+      <span class="header-icon">⚙️</span>
+    </div>
+  </div>
+
+  <!-- 页面容器 -->
+  <div id="appPage">
+
+    <!-- ===== Tab1: 我的田块（默认） ===== -->
+    <div class="page" id="page1">
+
+      <div class="hero-banner">
+        <div class="hero-top">
+          <div>
+            <div class="hero-greeting">早上好，张建设 👋</div>
+            <div class="hero-sub">林亭口T-089 · 津原89 · 328亩</div>
+          </div>
+          <div style="font-size:36px;">🌾</div>
+        </div>
+        <div class="today-tip">
+          <div class="tip-icon">💡</div>
+          <div class="tip-text">
+            <strong>今日农事建议：</strong>结合NDVI遥感数据和土壤干旱预警，建议今日执行补充灌溉（20L/亩），同时密切关注是否出现典型稻瘟病病斑。
+          </div>
+          <span class="tip-tag">🤖 AI生成 · 置信度88%</span>
+        </div>
+      </div>
+
+      <!-- 健康评分 -->
+      <div class="health-score">
+        <div class="score-ring"><div class="score-ring-inner">78</div></div>
+        <div class="score-info">
+          <div class="score-name">地块健康评分</div>
+          <div class="score-detail">
+            <span>NDVI 0.31</span> | <span>含水量32%</span> | <span>湿度62%</span><br>
+            当前：<span style="color:#F5A623;">分蘖期</span> · 距收获110天
+          </div>
+        </div>
+      </div>
+
+      <!-- 三源健康卡 -->
+      <div class="source-cards">
+        <div class="source-card">
+          <div class="source-icon">🛰️</div>
+          <div class="source-name">卫星遥感</div>
+          <div class="source-val warn">0.31</div>
+          <div style="font-size:10px;color:#F5A623;">⚠️ 偏低</div>
+        </div>
+        <div class="source-card">
+          <div class="source-icon">🚁</div>
+          <div class="source-name">无人机</div>
+          <div class="source-val warn">0.29</div>
+          <div style="font-size:10px;color:#F5A623;">需巡查</div>
+        </div>
+        <div class="source-card">
+          <div class="source-icon">📡</div>
+          <div class="source-name">地面站</div>
+          <div class="source-val good">正常</div>
+          <div style="font-size:10px;color:#00D4AA;">在线</div>
+        </div>
+      </div>
+
+      <!-- 快捷入口 -->
+      <div class="quick-actions">
+        <div class="quick-action">
+          <div class="quick-icon blue">🛰️</div>
+          <div class="quick-label">遥感监测</div>
+        </div>
+        <div class="quick-action">
+          <div class="quick-icon green">🤖</div>
+          <div class="quick-label">AI决策</div>
+        </div>
+        <div class="quick-action">
+          <div class="quick-icon orange">📅</div>
+          <div class="quick-label">农事日历</div>
+        </div>
+        <div class="quick-action">
+          <div class="quick-icon purple">📷</div>
+          <div class="quick-label">云视诊断</div>
+        </div>
+      </div>
+
+      <!-- 视频站 -->
+      <div class="app-card">
+        <div class="app-card-title">📡 本区视频站<div class="subtitle" style="font-size:11px;color:var(--text-muted);font-weight:400;">宝坻区 · 优先显示属地站点</div></div>
+        <div class="video-station">
+          <div class="video-thumb">
+            <div class="video-overlay">
+              <div class="video-play">▶</div>
+              <div class="video-station-name">林亭口T-089</div>
+              <div class="video-station-sub">VIP-宝坻-017 · 实时</div>
+            </div>
+          </div>
+          <div class="video-footer">
+            <div>
+              <div class="station-name">📡 VIP-宝坻-017</div>
+              <div class="station-location">林亭口镇 · 属地站</div>
+            </div>
+            <span class="live-badge">🔴 LIVE</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- 预警消息 -->
+      <div class="app-card">
+        <div class="app-card-title">🔔 预警消息</div>
+        <div class="alert-item">
+          <div class="alert-icon">⚠️</div>
+          <div class="alert-body">
+            <div class="alert-title">干旱红色预警</div>
+            <div class="alert-meta">土壤含水量已降至16.2%，需立即灌溉</div>
+          </div>
+          <div class="alert-time">今天 08:00</div>
+        </div>
+        <div class="alert-item">
+          <div class="alert-icon">🤖</div>
+          <div class="alert-body">
+            <div class="alert-title">AI方案更新</div>
+            <div class="alert-meta">建议将拔节肥提前至6月22日</div>
+          </div>
+          <div class="alert-time">昨天 14:30</div>
+        </div>
+        <div class="alert-item">
+          <div class="alert-icon">📅</div>
+          <div class="alert-body">
+            <div class="alert-title">农事提醒</div>
+            <div class="alert-meta">水稻拔节肥将于6月22日执行</div>
+          </div>
+          <div class="alert-time">6月15日</div>
+        </div>
+      </div>
+
+    </div><!-- end page1 -->
+
+    <!-- ===== Tab2: 遥感监测 ===== -->
+    <div class="page" id="page2" style="display:none;">
+      <div class="page-title">🛰️ 遥感监测</div>
+
+      <div class="compare-viewer">
+        <div class="compare-tabs">
+          <div class="compare-tab active">🛰️ 卫星</div>
+          <div class="compare-tab">🚁 无人机</div>
+          <div class="compare-tab">📡 地面站</div>
+          <div class="compare-tab">📊 三源对比</div>
+        </div>
+        <div class="sat-img">
+          <div class="sat-img-label">🛰️ 哨兵2 · 6月18日 · 10m</div>
+          <div class="ndvi-overlay">
+            <div class="ndvi-value low">NDVI 0.31</div>
+          </div>
+          <div style="position:absolute;bottom:8px;right:8px;font-size:9px;background:rgba(0,0,0,0.6);padding:2px 6px;border-radius:8px;color:#E74C3C;">⚠️ 异常区域已标注</div>
+        </div>
+        <div class="compare-timeline">
+          <div class="timeline-thumb">
+            <div class="thumb-img" style="border:2px solid var(--primary);">NDVI 0.31</div>
+            <div class="thumb-date">6月18日<br><span style="color:#E74C3C;">今天</span></div>
+          </div>
+          <div class="timeline-thumb">
+            <div class="thumb-img">0.58</div>
+            <div class="thumb-date">5月28日</div>
+          </div>
+          <div class="timeline-thumb">
+            <div class="thumb-img">0.72</div>
+            <div class="thumb-date">4月28日</div>
+          </div>
+          <div class="timeline-thumb">
+            <div class="thumb-img" style="border:2px solid #00D4AA;">0.68</div>
+            <div class="thumb-date">3月28日<br><span style="color:#00D4AA;">去年同期</span></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="app-card">
+        <div class="app-card-title">🔍 异常区域标注</div>
+        <div style="display:flex;flex-direction:column;gap:8px;">
+          <div style="display:flex;align-items:center;gap:8px;padding:8px 10px;background:#0A1520;border-radius:8px;border:1px solid rgba(231,76,60,0.4);">
+            <span style="color:#E74C3C;font-size:18px;">🔴</span>
+            <div style="flex:1;">
+              <div style="font-size:12px;font-weight:600;color:#fff;">区域A — 干旱胁迫</div>
+              <div style="font-size:10px;color:#7A9BB8;">NDVI 0.18 · 偏离-44%</div>
+            </div>
+            <button style="padding:4px 10px;background:rgba(74,144,217,0.2);border:1px solid #4A90D9;border-radius:10px;font-size:10px;color:#7AB8F5;">灌溉</button>
+          </div>
+          <div style="display:flex;align-items:center;gap:8px;padding:8px 10px;background:#0A1520;border-radius:8px;border:1px solid rgba(245,166,35,0.4);">
+            <span style="color:#F5A623;font-size:18px;">🟡</span>
+            <div style="flex:1;">
+              <div style="font-size:12px;font-weight:600;color:#fff;">区域B — 疑似缺氮</div>
+              <div style="font-size:10px;color:#7A9BB8;">NDVI 0.38 · 偏离-24%</div>
+            </div>
+            <button style="padding:4px 10px;background:rgba(74,144,217,0.2);border:1px solid #4A90D9;border-radius:10px;font-size:10px;color:#7AB8F5;">施肥</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="app-card">
+        <div class="app-card-title">📊 历史同期对比</div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+          <div style="background:#0A1520;border-radius:8px;padding:12px;text-align:center;border:1px solid #2A4F7C;">
+            <div style="font-size:10px;color:#7A9BB8;">较上月</div>
+            <div style="font-size:20px;font-weight:700;color:#E74C3C;margin-top:4px;">-31%</div>
+            <div style="font-size:10px;color:#E74C3C;">⚠️ 需关注</div>
+          </div>
+          <div style="background:#0A1520;border-radius:8px;padding:12px;text-align:center;border:1px solid #2A4F7C;">
+            <div style="font-size:10px;color:#7A9BB8;">较去年同期</div>
+            <div style="font-size:20px;font-weight:700;color:#F5A623;margin-top:4px;">-11%</div>
+            <div style="font-size:10px;color:#F5A623;">↓ 长势偏弱</div>
+          </div>
+        </div>
+      </div>
+    </div><!-- end page2 -->
+
+    <!-- ===== Tab3: AI决策 ===== -->
+    <div class="page" id="page3" style="display:none;">
+      <div class="page-title">🤖 AI决策</div>
+
+      <div class="diagnosis-card">
+        <div class="diagnosis-header">
+          <div class="diagnosis-icon">🌾</div>
+          <div class="diagnosis-info">
+            <div class="diagnosis-title">林亭口T-089 全周期种植方案</div>
+            <div class="diagnosis-sub">品种：津原89 · 生成时间：4月20日</div>
+          </div>
+          <span class="confidence-badge">置信度 88%</span>
+        </div>
+        <div class="plan-card" style="margin-bottom:0;">
+          <div class="plan-header">
+            <span class="plan-name">📅 当前方案</span>
+            <span class="plan-badge">执行中</span>
+          </div>
+          <div class="plan-row"><span class="plan-row-label">品种</span><span class="plan-row-val">津原89</span></div>
+          <div class="plan-row"><span class="plan-row-label">目标产量</span><span class="plan-row-val">750 kg/亩</span></div>
+          <div class="plan-row"><span class="plan-row-label">当前生育期</span><span class="plan-row-val" style="color:#F5A623;">分蘖期</span></div>
+          <div class="plan-row"><span class="plan-row-label">预测收获</span><span class="plan-row-val">10月3–7日</span></div>
+        </div>
+      </div>
+
+      <!-- AI诊断卡片 -->
+      <div class="diagnosis-card">
+        <div class="diagnosis-header">
+          <div class="diagnosis-icon">🧠</div>
+          <div class="diagnosis-info">
+            <div class="diagnosis-title">AI诊断：疑似稻瘟病（叶瘟）</div>
+            <div class="diagnosis-sub">综合NDVI+遥感+地面视频三源分析</div>
+          </div>
+          <span class="confidence-badge">置信度 92%</span>
+        </div>
+        <div class="diagnosis-content">
+          <strong>诊断依据：</strong>NDVI=0.31（偏离-41%），卫星影像检测到黄褐色梭形斑块，地面视频AI标注疑似病斑初期症状，叶片卷曲。<br>
+          <strong>推荐方案：</strong>75%三环唑20g/亩 或 40%稻瘟灵100ml/亩，建议晴天上午施药。
+        </div>
+        <div class="diagnosis-action">
+          <div class="action-btn primary">✅ 采纳方案</div>
+          <div class="action-btn secondary">📞 专家问诊</div>
+        </div>
+      </div>
+
+      <!-- 拍照诊断 -->
+      <div class="camera-btn" style="margin-bottom:12px;">
+        <div class="camera-icon">📷</div>
+        <div class="camera-text">拍照识病虫</div>
+        <div class="camera-sub">AI自动识别病虫害种类并给出防治方案</div>
+      </div>
+
+      <div class="app-card">
+        <div class="app-card-title">📡 动态调整</div>
+        <div class="alert-item" style="margin-bottom:0;">
+          <div class="alert-icon">📊</div>
+          <div class="alert-body">
+            <div class="alert-title">分蘖肥追肥方案调整</div>
+            <div class="alert-meta">气温偏低，建议将拔节肥提前至6月22日</div>
+          </div>
+          <span style="padding:2px 8px;background:rgba(0,212,170,0.15);color:#00D4AA;border-radius:10px;font-size:10px;">采纳</span>
+        </div>
+      </div>
+    </div><!-- end page3 -->
+
+    <!-- ===== Tab4: 农事管理 ===== -->
+    <div class="page" id="page4" style="display:none;">
+      <div class="page-title">📅 农事管理</div>
+
+      <!-- 今日任务 -->
+      <div class="app-card">
+        <div class="app-card-title">📋 今日任务</div>
+        <div class="task-item">
+          <div class="task-check" onclick="this.classList.toggle('done'); if(this.classList.contains('done'))this.textContent='✓'; else this.textContent='';"></div>
+          <div class="task-body">
+            <div class="task-name">执行稻瘟病防治打药</div>
+            <div class="task-meta">🌾 林亭口T-089 · 无人机飞防</div>
+          </div>
+          <span class="task-type pest">🐛 病虫害</span>
+        </div>
+        <div class="task-item">
+          <div class="task-check" onclick="this.classList.toggle('done'); if(this.classList.contains('done'))this.textContent='✓'; else this.textContent='';"></div>
+          <div class="task-body">
+            <div class="task-name">补充灌溉（干旱预警）</div>
+            <div class="task-meta">🌾 林亭口T-089 · 20L/亩</div>
+          </div>
+          <span class="task-type irrig">💧 灌溉</span>
+        </div>
+        <div class="task-item">
+          <div class="task-check done" style="border-color:#00D4AA;background:#00D4AA;color:#0D1B2A;">✓</div>
+          <div class="task-body">
+            <div class="task-name">分蘖肥追施（已完成）</div>
+            <div class="task-meta">✅ 5月15日执行 · 尿素12kg/亩</div>
+          </div>
+          <span class="task-type fert">🧪 施肥</span>
+        </div>
+      </div>
+
+      <!-- 农事日历月视图 -->
+      <div class="app-card">
+        <div class="app-card-title">📆 6月农事日历</div>
+        <div style="display:grid;grid-template-columns:repeat(7,1fr);gap:3px;margin-bottom:8px;">
+          <div style="text-align:center;font-size:10px;color:#7A9BB8;font-weight:600;">日</div>
+          <div style="text-align:center;font-size:10px;color:#7A9BB8;font-weight:600;">一</div>
+          <div style="text-align:center;font-size:10px;color:#7A9BB8;font-weight:600;">二</div>
+          <div style="text-align:center;font-size:10px;color:#7A9BB8;font-weight:600;">三</div>
+          <div style="text-align:center;font-size:10px;color:#7A9BB8;font-weight:600;">四</div>
+          <div style="text-align:center;font-size:10px;color:#7A9BB8;font-weight:600;">五</div>
+          <div style="text-align:center;font-size:10px;color:#7A9BB8;font-weight:600;">六</div>
+          <div style="text-align:center;font-size:11px;color:#3A5A7A;">25</div>
+          <div style="text-align:center;font-size:11px;color:#3A5A7A;">26</div>
+          <div style="text-align:center;font-size:11px;color:#3A5A7A;">27</div>
+          <div style="text-align:center;font-size:11px;color:#3A5A7A;">28</div>
+          <div style="text-align:center;font-size:11px;color:#3A5A7A;">29</div>
+          <div style="text-align:center;font-size:11px;color:#3A5A7A;">30</div>
+          <div style="text-align:center;font-size:11px;color:#3A5A7A;">31</div>
+          <div style="text-align:center;font-size:11px;color:#7A9BB8;">1<div style="width:4px;height:4px;background:#00D4AA;border-radius:50%;margin:2px auto 0;"></div></div>
+          <div style="text-align:center;font-size:11px;color:#7A9BB8;">2</div>
+          <div style="text-align:center;font-size:11px;color:#7A9BB8;">3</div>
+          <div style="text-align:center;font-size:11px;color:#7A9BB8;">4<div style="width:4px;height:4px;background:#4A90D9;border-radius:50%;margin:2px auto 0;"></div></div>
+          <div style="text-align:center;font-size:11px;color:#7A9BB8;">5</div>
+          <div style="text-align:center;font-size:11px;color:#7A9BB8;">6</div>
+          <div style="text-align:center;font-size:11px;color:#7A9BB8;">7</div>
+          <div style="text-align:center;font-size:11px;color:#7A9BB8;">8</div>
+          <div style="text-align:center;font-size:11px;color:#7A9BB8;">9</div>
+          <div style="text-align:center;font-size:11px;color:#7A9BB8;">10</div>
+          <div style="text-align:center;font-size:11px;color:#7A9BB8;">11</div>
+          <div style="text-align:center;font-size:11px;color:#7A9BB8;">12</div>
+          <div style="text-align:center;font-size:11px;color:#7A9BB8;">13</div>
+          <div style="text-align:center;font-size:11px;color:#7A9BB8;">14</div>
+          <div style="text-align:center;font-size:11px;color:#7A9BB8;">15<div style="width:4px;height:4px;background:#00D4AA;border-radius:50%;margin:2px auto 0;"></div></div>
+          <div style="text-align:center;font-size:11px;color:#7A9BB8;">16</div>
+          <div style="text-align:center;font-size:11px;color:#7A9BB8;">17</div>
+          <div style="text-align:center;font-size:11px;color:#fff;font-weight:700;border:1px solid #4A90D9;background:rgba(74,144,217,0.2);border-radius:50%;">18</div>
+          <div style="text-align:center;font-size:11px;color:#7A9BB8;">19</div>
+          <div style="text-align:center;font-size:11px;color:#7A9BB8;">20<div style="width:4px;height:4px;background:#9B59B6;border-radius:50%;margin:2px auto 0;"></div></div>
+        </div>
+        <div style="display:flex;gap:10px;font-size:10px;">
+          <div style="display:flex;align-items:center;gap:4px;color:#7A9BB8;"><div style="width:8px;height:8px;background:#00D4AA;border-radius:50%;"></div>施肥</div>
+          <div style="display:flex;align-items:center;gap:4px;color:#7A9BB8;"><div style="width:8px;height:8px;background:#4A90D9;border-radius:50%;"></div>灌溉</div>
+          <div style="display:flex;align-items:center;gap:4px;color:#7A9BB8;"><div style="width:8px;height:8px;background:#9B59B6;border-radius:50%;"></div>打药</div>
+        </div>
+      </div>
+
+      <!-- 执行记录 -->
+      <div class="app-card">
+        <div class="app-card-title">📝 执行记录</div>
+        <div class="record-card">
+          <div class="record-header">
+            <span class="record-type">🌾 分蘖肥追施</span>
+            <span class="record-date">2026-05-15 08:30</span>
+          </div>
+          <div class="record-row"><span>地块</span><span>林亭口T-089</span></div>
+          <div class="record-row"><span>肥料</span><span>尿素 46% · 12kg/亩</span></div>
+          <div class="record-row"><span>方式</span><span>无人机飞防</span></div>
+          <div class="record-row"><span>执行人</span><span>张建设</span></div>
+        </div>
+        <div class="record-card">
+          <div class="record-header">
+            <span class="record-type">💧 基肥+整地</span>
+            <span class="record-date">2026-04-12</span>
+          </div>
+          <div class="record-row"><span>地块</span><span>林亭口T-089</span></div>
+          <div class="record-row"><span>肥料</span><span>复合肥15-15-15 · 30kg/亩</span></div>
+          <div class="record-row"><span>方式</span><span>机械撒施翻耕</span></div>
+        </div>
+      </div>
+    </div><!-- end page4 -->
+
+    <!-- ===== Tab5: 农资商城 ===== -->
+    <div class="page" id="page5" style="display:none;">
+      <div class="page-title">🛒 农资采购</div>
+
+      <div class="product-card">
+        <div class="product-img">🧪</div>
+        <div class="product-info">
+          <div class="product-name">尿素 46% 氮肥</div>
+          <div class="product-meta">水稻追肥专用 · 50kg/袋</div>
+          <div class="product-price">
+            <div><span class="price">¥138</span><span class="unit">/袋</span></div>
+            <span class="add-cart">加入购物车</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="product-card">
+        <div class="product-img" style="background:linear-gradient(135deg,#2A1A4A,#3D2D6B);">💊</div>
+        <div class="product-info">
+          <div class="product-name">75% 三环唑 可湿性粉剂</div>
+          <div class="product-meta">稻瘟病专用 · 100g/袋</div>
+          <div class="product-price">
+            <div><span class="price">¥42</span><span class="unit">/袋</span></div>
+            <span class="add-cart">加入购物车</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="product-card">
+        <div class="product-img" style="background:linear-gradient(135deg,#1A2A4A,#2D3D6B);">🌿</div>
+        <div class="product-info">
+          <div class="product-name">氯虫苯甲酰胺 5% 悬浮剂</div>
+          <div class="product-meta">稻纵卷叶螟 · 200ml/瓶</div>
+          <div class="product-price">
+            <div><span class="price">¥68</span><span class="unit">/瓶</span></div>
+            <span class="add-cart">加入购物车</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="product-card">
+        <div class="product-img" style="background:linear-gradient(135deg,#1A3A2A,#2D5B4B);">🧴</div>
+        <div class="product-info">
+          <div class="product-name">磷酸二氢钾 叶面肥</div>
+          <div class="product-meta">促灌浆增产量 · 500g/袋</div>
+          <div class="product-price">
+            <div><span class="price">¥28</span><span class="unit">/袋</span></div>
+            <span class="add-cart">加入购物车</span>
+          </div>
+        </div>
+      </div>
+    </div><!-- end page5 -->
+
+    <!-- ===== Tab6: 我的 ===== -->
+    <div class="page" id="page6" style="display:none;">
+      <div class="profile-card">
+        <div class="profile-avatar">👨‍🌾</div>
+        <div class="profile-name">张建设</div>
+        <div class="profile-role">种植大户 · 宝坻林亭口镇</div>
+        <div class="profile-stats">
+          <div class="profile-stat"><div class="val">3</div><div class="label">管理地块</div></div>
+          <div class="profile-stat"><div class="val">328</div><div class="label">种植面积(亩)</div></div>
+          <div class="profile-stat"><div class="val">92%</div><div class="label">方案采纳率</div></div>
+        </div>
+      </div>
+
+      <!-- 追溯码 -->
+      <div class="trace-qr">
+        <div class="qr-box">
+          <svg width="44" height="44" viewBox="0 0 44 44">
+            <rect width="44" height="44" fill="#fff"/>
+            <rect x="3" y="3" width="16" height="16" fill="#000"/><rect x="6" y="6" width="5" height="5" fill="#fff"/><rect x="8" y="8" width="5" height="5" fill="#000"/>
+            <rect x="25" y="3" width="16" height="16" fill="#000"/><rect x="28" y="6" width="5" height="5" fill="#fff"/><rect x="30" y="8" width="5" height="5" fill="#000"/>
+            <rect x="3" y="25" width="16" height="16" fill="#000"/><rect x="6" y="28" width="5" height="5" fill="#fff"/><rect x="8" y="30" width="5" height="5" fill="#000"/>
+            <rect x="25" y="25" width="6" height="6" fill="#000"/><rect x="33" y="25" width="8" height="6" fill="#000"/>
+            <rect x="25" y="33" width="6" height="8" fill="#000"/><rect x="33" y="33" width="3" height="3" fill="#fff"/><rect x="38" y="33" width="3" height="3" fill="#fff"/>
+            <rect x="33" y="38" width="3" height="3" fill="#fff"/><rect x="38" y="38" width="3" height="3" fill="#000"/>
+          </svg>
+        </div>
+        <div class="qr-info">
+          <div class="qr-title">📋 一田一码追溯</div>
+          <div class="qr-id">TJ-BD-LTK-T089-2026</div>
+          <div style="font-size:10px;color:#7A9BB8;margin-top:4px;">扫码查看全生命周期数据</div>
+        </div>
+        <span style="font-size:22px;flex-shrink:0;">→</span>
+      </div>
+
+      <div class="setting-list">
+        <div class="setting-item">
+          <span class="setting-icon">📊</span>
+          <span class="setting-text">成本收益记录</span>
+          <span class="setting-arrow">→</span>
+        </div>
+        <div class="setting-item">
+          <span class="setting-icon">📜</span>
+          <span class="setting-text">年度种植报告</span>
+          <span class="setting-arrow">→</span>
+        </div>
+        <div class="setting-item">
+          <span class="setting-icon">🔔</span>
+          <span class="setting-text">消息通知设置</span>
+          <span class="setting-badge">3</span>
+          <span class="setting-arrow">→</span>
+        </div>
+        <div class="setting-item">
+          <span class="setting-icon">📱</span>
+          <span class="setting-text">账号与安全</span>
+          <span class="setting-arrow">→</span>
+        </div>
+        <div class="setting-item">
+          <span class="setting-icon">🤝</span>
+          <span class="setting-text">专家问诊</span>
+          <span class="setting-arrow">→</span>
+        </div>
+        <div class="setting-item">
+          <span class="setting-icon">❓</span>
+          <span class="setting-text">帮助与反馈</span>
+          <span class="setting-arrow">→</span>
+        </div>
+        <div class="setting-item" style="border-radius:0 0 12px 12px;">
+          <span class="setting-icon" style="color:#E74C3C;">🚪</span>
+          <span class="setting-text" style="color:#E74C3C;">退出登录</span>
+          <span class="setting-arrow">→</span>
+        </div>
+      </div>
+    </div><!-- end page6 -->
+
+  </div><!-- end appPage -->
+
+  <!-- 底部Tab栏 -->
+  <div class="tab-bar">
+    <div class="tab-item active" onclick="switchTab(1)">
+      <div class="tab-icon">🏠</div>
+      <div class="tab-label">田块</div>
+    </div>
+    <div class="tab-item" onclick="switchTab(2)">
+      <div class="tab-icon">🛰️</div>
+      <div class="tab-label">遥感</div>
+    </div>
+    <div class="tab-item" onclick="switchTab(3)">
+      <div class="tab-icon">🤖</div>
+      <div class="tab-label">AI决策</div>
+    </div>
+    <div class="tab-item" onclick="switchTab(4)">
+      <div class="tab-icon">📅</div>
+      <div class="tab-label">农事</div>
+    </div>
+    <div class="tab-item" onclick="switchTab(5)">
+      <div class="tab-icon">🛒</div>
+      <div class="tab-label">农资</div>
+    </div>
+    <div class="tab-item" onclick="switchTab(6)">
+      <div class="tab-icon">👤</div>
+      <div class="tab-label">我的</div>
+    </div>
+  </div>
+
+</div><!-- end app-container -->
+
+<script>
+function switchTab(n) {
+  document.querySelectorAll('.page').forEach(p => p.style.display = 'none');
+  document.getElementById('page' + n).style.display = 'block';
+  document.querySelectorAll('.tab-item').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('.tab-item')[n-1].classList.add('active');
+}
+</script>
+</body>
+</html>

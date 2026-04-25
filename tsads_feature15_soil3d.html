@@ -1,0 +1,818 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>★模块15 土壤数字孪生3D可视化 - TSADS 2027</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { font-family: 'Microsoft YaHei', 'PingFang SC', sans-serif; background: #0D1B2A; color: #fff; overflow-x: hidden; }
+  
+  /* 顶部导航 */
+  .header {
+    background: linear-gradient(90deg, #0D1B2A 0%, #1A3A5C 50%, #0D1B2A 100%);
+    border-bottom: 1px solid rgba(74,144,217,0.4);
+    padding: 12px 24px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .header-left { display: flex; align-items: center; gap: 12px; }
+  .logo { font-size: 18px; font-weight: bold; color: #4A90D9; letter-spacing: 2px; }
+  .badge { background: #FF9933; color: #fff; font-size: 11px; padding: 2px 8px; border-radius: 10px; }
+  .module-title { font-size: 16px; color: #E0EAF5; border-left: 3px solid #4A90D9; padding-left: 12px; margin-left: 12px; }
+  .header-right { display: flex; align-items: center; gap: 16px; }
+  .field-select { background: rgba(74,144,217,0.15); border: 1px solid rgba(74,144,217,0.5); color: #4A90D9; padding: 6px 16px; border-radius: 4px; font-size: 13px; cursor: pointer; }
+  .time-btn { background: rgba(74,144,217,0.2); border: 1px solid rgba(74,144,217,0.4); color: #A0C4E8; padding: 6px 14px; border-radius: 4px; font-size: 12px; cursor: pointer; }
+  .time-btn.active { background: #4A90D9; color: #fff; }
+
+  /* 主体布局 */
+  .main { display: grid; grid-template-columns: 280px 1fr 260px; gap: 0; height: calc(100vh - 56px); }
+  
+  /* 左侧面板 */
+  .left-panel { background: rgba(13,27,42,0.9); border-right: 1px solid rgba(74,144,217,0.2); padding: 16px; overflow-y: auto; }
+  .panel-title { font-size: 13px; color: #4A90D9; border-bottom: 1px solid rgba(74,144,217,0.3); padding-bottom: 8px; margin-bottom: 12px; display: flex; align-items: center; gap: 6px; }
+  .panel-title::before { content: ''; width: 3px; height: 14px; background: #4A90D9; border-radius: 2px; }
+  
+  /* 地块选择器 */
+  .field-card { background: rgba(74,144,217,0.12); border: 1px solid rgba(74,144,217,0.3); border-radius: 8px; padding: 12px; margin-bottom: 10px; cursor: pointer; transition: all 0.2s; }
+  .field-card.active { border-color: #4A90D9; background: rgba(74,144,217,0.25); box-shadow: 0 0 12px rgba(74,144,217,0.3); }
+  .field-card:hover { border-color: rgba(74,144,217,0.6); }
+  .field-name { font-size: 14px; font-weight: bold; color: #E0EAF5; margin-bottom: 4px; }
+  .field-info { font-size: 11px; color: #7A9BBF; display: flex; gap: 8px; }
+  .field-status { font-size: 11px; display: flex; align-items: center; gap: 4px; margin-top: 6px; }
+  .dot { width: 6px; height: 6px; border-radius: 50%; display: inline-block; }
+  .dot-green { background: #27AE60; box-shadow: 0 0 4px #27AE60; }
+  .dot-orange { background: #FF9933; box-shadow: 0 0 4px #FF9933; }
+  .dot-red { background: #E74C3C; box-shadow: 0 0 4px #E74C3C; }
+  
+  /* 图层控制 */
+  .layer-item { display: flex; align-items: center; justify-content: space-between; padding: 8px 10px; border-radius: 6px; margin-bottom: 6px; background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.07); cursor: pointer; transition: all 0.2s; }
+  .layer-item.active-layer { background: rgba(74,144,217,0.15); border-color: rgba(74,144,217,0.4); }
+  .layer-label { font-size: 12px; color: #C0D4E8; display: flex; align-items: center; gap: 8px; }
+  .layer-icon { width: 18px; height: 18px; border-radius: 3px; display: inline-block; }
+  .toggle { width: 34px; height: 18px; border-radius: 9px; background: rgba(255,255,255,0.2); position: relative; cursor: pointer; transition: background 0.2s; }
+  .toggle.on { background: #4A90D9; }
+  .toggle::after { content: ''; position: absolute; width: 14px; height: 14px; border-radius: 50%; background: #fff; top: 2px; left: 2px; transition: left 0.2s; }
+  .toggle.on::after { left: 18px; }
+
+  /* 参数卡片 */
+  .param-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .param-card { background: rgba(74,144,217,0.08); border: 1px solid rgba(74,144,217,0.25); border-radius: 6px; padding: 10px; text-align: center; }
+  .param-value { font-size: 20px; font-weight: bold; color: #4A90D9; font-family: 'DIN', 'Roboto Condensed', monospace; }
+  .param-value.green { color: #27AE60; }
+  .param-value.orange { color: #FF9933; }
+  .param-value.red { color: #E74C3C; }
+  .param-label { font-size: 10px; color: #7A9BBF; margin-top: 2px; }
+  .param-unit { font-size: 11px; color: #4A90D9; }
+
+  /* 中心3D可视化区 */
+  .center-panel { position: relative; background: #0A1520; display: flex; flex-direction: column; }
+  .viz-toolbar { padding: 12px 16px; display: flex; align-items: center; justify-content: space-between; background: rgba(13,27,42,0.8); border-bottom: 1px solid rgba(74,144,217,0.15); }
+  .viz-label { font-size: 12px; color: #7A9BBF; }
+  .viz-btns { display: flex; gap: 8px; }
+  .viz-btn { background: rgba(74,144,217,0.15); border: 1px solid rgba(74,144,217,0.35); color: #A0C4E8; padding: 5px 12px; border-radius: 4px; font-size: 12px; cursor: pointer; transition: all 0.2s; }
+  .viz-btn.active { background: #4A90D9; color: #fff; border-color: #4A90D9; }
+  .viz-btn:hover { background: rgba(74,144,217,0.3); }
+  
+  /* 3D土壤剖面可视化区 */
+  .viz-area { flex: 1; position: relative; overflow: hidden; }
+  
+  .soil-3d-container {
+    width: 100%; height: 100%; position: relative;
+    display: flex; align-items: center; justify-content: center;
+    perspective: 800px;
+  }
+  
+  .soil-3d-scene {
+    position: relative; width: 640px; height: 480px;
+    transform: rotateX(20deg) rotateY(-15deg);
+    transform-style: preserve-3d;
+  }
+  
+  /* 土壤分层 */
+  .soil-layer {
+    position: absolute; width: 100%; left: 0;
+    display: flex; align-items: center;
+    border: 1px solid rgba(255,255,255,0.08);
+    transition: all 0.3s;
+    transform-style: preserve-3d;
+  }
+  .soil-layer:hover { filter: brightness(1.2); z-index: 10; }
+  
+  .layer-0-10 { top: 0px; height: 60px; background: linear-gradient(90deg, #6B4423 0%, #8B6543 30%, #A07545 50%, #7B5535 70%, #6B4423 100%); opacity: 0.9; }
+  .layer-10-20 { top: 60px; height: 60px; background: linear-gradient(90deg, #5A3820 0%, #7B4F30 30%, #8B5A32 50%, #6A4020 70%, #5A3820 100%); opacity: 0.92; }
+  .layer-20-40 { top: 120px; height: 90px; background: linear-gradient(90deg, #4A2E18 0%, #6B4025 30%, #7A4A28 50%, #5A3018 70%, #4A2E18 100%); opacity: 0.88; }
+  .layer-40-60 { top: 210px; height: 90px; background: linear-gradient(90deg, #3A2210 0%, #5A3018 30%, #6A3A20 50%, #4A2A10 70%, #3A2210 100%); opacity: 0.85; }
+  .layer-60-80 { top: 300px; height: 80px; background: linear-gradient(90deg, #2E1A08 0%, #4A2814 30%, #5A3018 50%, #3A2010 70%, #2E1A08 100%); opacity: 0.82; }
+  
+  /* 水分热力叠加 */
+  .moisture-overlay { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; z-index: 2; }
+  
+  /* 水分气泡 */
+  .moisture-dot { position: absolute; border-radius: 50%; animation: pulse 2s ease-in-out infinite; }
+  
+  @keyframes pulse {
+    0%, 100% { opacity: 0.6; transform: scale(1); }
+    50% { opacity: 1; transform: scale(1.15); }
+  }
+  @keyframes rise {
+    0% { transform: translateY(0); opacity: 0.8; }
+    100% { transform: translateY(-30px); opacity: 0; }
+  }
+  
+  /* 数值标注 */
+  .layer-label-right { position: absolute; right: -120px; display: flex; flex-direction: column; justify-content: center; height: 100%; }
+  .depth-tag { font-size: 11px; color: rgba(255,255,255,0.6); white-space: nowrap; }
+  .moisture-tag { font-size: 13px; font-weight: bold; color: #4AF; white-space: nowrap; }
+  .moisture-tag.low { color: #E74C3C; }
+  .moisture-tag.mid { color: #FF9933; }
+  .moisture-tag.high { color: #27AE60; }
+  
+  /* 根系图层 */
+  .root-system { position: absolute; top: 0; left: 50px; width: 200px; height: 300px; z-index: 5; pointer-events: none; }
+  
+  /* 轴线 */
+  .axis-line { position: absolute; left: 0; top: 0; width: 3px; height: 100%; background: linear-gradient(to bottom, rgba(74,144,217,0.8), rgba(74,144,217,0.2)); }
+  .axis-label { position: absolute; left: -30px; font-size: 11px; color: rgba(74,144,217,0.7); }
+  
+  /* 土壤底部台面 */
+  .soil-bottom { position: absolute; bottom: -20px; left: -20px; right: -20px; height: 20px; background: rgba(30,50,30,0.5); transform: rotateX(-90deg) translateZ(-10px); transform-origin: top; }
+  .soil-right { position: absolute; top: 0; right: -20px; width: 20px; height: 100%; background: rgba(40,25,10,0.7); transform: rotateY(90deg); transform-origin: left; }
+
+  /* 右侧数据面板 */
+  .right-panel { background: rgba(13,27,42,0.95); border-left: 1px solid rgba(74,144,217,0.2); padding: 16px; overflow-y: auto; }
+  
+  /* 时间轴 */
+  .timeline { display: flex; flex-direction: column; gap: 4px; margin-bottom: 16px; }
+  .timeline-header { font-size: 12px; color: #7A9BBF; margin-bottom: 6px; }
+  .timeline-slider { width: 100%; }
+  input[type=range] { width: 100%; -webkit-appearance: none; height: 4px; border-radius: 2px; background: linear-gradient(90deg, #4A90D9 60%, rgba(255,255,255,0.2) 60%); outline: none; }
+  input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 14px; height: 14px; border-radius: 50%; background: #4A90D9; cursor: pointer; box-shadow: 0 0 6px rgba(74,144,217,0.6); }
+  .timeline-dates { display: flex; justify-content: space-between; font-size: 10px; color: #5A7A9A; margin-top: 4px; }
+  
+  /* 传感器数据表 */
+  .sensor-table { width: 100%; border-collapse: collapse; margin-bottom: 16px; }
+  .sensor-table th { font-size: 11px; color: #4A90D9; padding: 6px 8px; background: rgba(74,144,217,0.1); border-bottom: 1px solid rgba(74,144,217,0.3); text-align: left; }
+  .sensor-table td { font-size: 12px; padding: 7px 8px; border-bottom: 1px solid rgba(255,255,255,0.05); color: #C0D4E8; vertical-align: middle; }
+  .sensor-table tr:hover td { background: rgba(74,144,217,0.08); }
+  .progress-bar { height: 6px; border-radius: 3px; background: rgba(255,255,255,0.1); position: relative; }
+  .progress-fill { height: 100%; border-radius: 3px; position: absolute; left: 0; top: 0; }
+  .fill-blue { background: linear-gradient(90deg, #4A90D9, #87CEEB); }
+  .fill-orange { background: linear-gradient(90deg, #FF9933, #FFB84D); }
+  .fill-green { background: linear-gradient(90deg, #27AE60, #52BE80); }
+  .fill-red { background: linear-gradient(90deg, #E74C3C, #FF7B6B); }
+  
+  /* FC/WP 指示器 */
+  .fc-wp-chart { background: rgba(74,144,217,0.06); border: 1px solid rgba(74,144,217,0.2); border-radius: 8px; padding: 12px; margin-bottom: 14px; }
+  .fc-wp-title { font-size: 12px; color: #4A90D9; margin-bottom: 10px; display: flex; align-items: center; gap: 6px; }
+  .water-gauge { position: relative; height: 28px; background: rgba(255,255,255,0.08); border-radius: 14px; overflow: hidden; margin-bottom: 6px; }
+  .gauge-fill { height: 100%; border-radius: 14px; display: flex; align-items: center; padding-left: 12px; font-size: 12px; font-weight: bold; transition: width 0.5s ease; }
+  .gauge-wp { position: absolute; height: 100%; width: 2px; background: #E74C3C; top: 0; z-index: 2; }
+  .gauge-fc { position: absolute; height: 100%; width: 2px; background: #4A90D9; top: 0; z-index: 2; }
+  .gauge-labels { display: flex; justify-content: space-between; font-size: 10px; color: #5A7A9A; margin-top: 2px; }
+  
+  /* 预警卡片 */
+  .alert-card { border-radius: 6px; padding: 10px 12px; margin-bottom: 8px; display: flex; align-items: flex-start; gap: 8px; }
+  .alert-card.warning { background: rgba(255,153,51,0.1); border: 1px solid rgba(255,153,51,0.4); }
+  .alert-card.danger { background: rgba(231,76,60,0.1); border: 1px solid rgba(231,76,60,0.4); }
+  .alert-card.normal { background: rgba(39,174,96,0.1); border: 1px solid rgba(39,174,96,0.4); }
+  .alert-icon { font-size: 16px; }
+  .alert-text { font-size: 12px; color: #C0D4E8; line-height: 1.5; }
+  .alert-title { font-size: 12px; font-weight: bold; color: #FF9933; margin-bottom: 2px; }
+  .alert-title.danger { color: #E74C3C; }
+  .alert-title.normal { color: #27AE60; }
+  
+  /* 底部状态栏 */
+  .status-bar { background: rgba(13,27,42,0.95); border-top: 1px solid rgba(74,144,217,0.2); padding: 8px 24px; display: flex; align-items: center; justify-content: space-between; font-size: 11px; color: #4A7A9B; }
+  .status-item { display: flex; align-items: center; gap: 6px; }
+  .status-dot { width: 6px; height: 6px; border-radius: 50%; background: #27AE60; animation: blink 1.5s ease-in-out infinite; }
+  @keyframes blink { 0%,100% { opacity:1; } 50% { opacity:0.3; } }
+  
+  /* 分类标签 */
+  .tag { display: inline-block; padding: 2px 8px; border-radius: 10px; font-size: 10px; }
+  .tag-blue { background: rgba(74,144,217,0.2); color: #4A90D9; border: 1px solid rgba(74,144,217,0.4); }
+  .tag-orange { background: rgba(255,153,51,0.2); color: #FF9933; border: 1px solid rgba(255,153,51,0.4); }
+  .tag-green { background: rgba(39,174,96,0.2); color: #27AE60; border: 1px solid rgba(39,174,96,0.4); }
+  
+  /* 特色标题 */
+  .feature-badge { background: linear-gradient(135deg, #1A3A5C, #2A5A8C); border: 1px solid #4A90D9; color: #4A90D9; font-size: 12px; padding: 4px 12px; border-radius: 4px; display: inline-flex; align-items: center; gap: 6px; }
+  
+  /* 3D可视化标注系统 */
+  .annotation { position: absolute; background: rgba(74,144,217,0.15); border: 1px solid rgba(74,144,217,0.6); border-radius: 4px; padding: 4px 8px; font-size: 11px; color: #87CEEB; white-space: nowrap; pointer-events: none; z-index: 20; }
+  .annotation::before { content: ''; position: absolute; width: 6px; height: 6px; border-radius: 50%; background: #4A90D9; top: 50%; transform: translateY(-50%); left: -12px; }
+  .annotation-line { position: absolute; border-top: 1px dashed rgba(74,144,217,0.4); z-index: 15; }
+  
+  /* 图例 */
+  .legend { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+  .legend-item { display: flex; align-items: center; gap: 4px; font-size: 11px; color: #7A9BBF; }
+  .legend-color { width: 16px; height: 8px; border-radius: 2px; }
+  
+  /* 操作按钮 */
+  .action-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
+  .action-btn { background: rgba(74,144,217,0.12); border: 1px solid rgba(74,144,217,0.35); color: #A0C4E8; padding: 8px 10px; border-radius: 6px; font-size: 12px; cursor: pointer; text-align: center; transition: all 0.2s; }
+  .action-btn:hover { background: rgba(74,144,217,0.25); border-color: #4A90D9; }
+  .action-btn.primary { background: rgba(74,144,217,0.3); border-color: #4A90D9; color: #fff; }
+</style>
+</head>
+<body>
+
+<!-- 顶部导航 -->
+<div class="header">
+  <div class="header-left">
+    <div class="logo">TSADS 2027</div>
+    <div class="feature-badge">★ 特色功能</div>
+    <div class="module-title">模块15 · 土壤数字孪生3D可视化</div>
+  </div>
+  <div class="header-right">
+    <select class="field-select" style="background:#1A3A5C;border:1px solid rgba(74,144,217,0.5);color:#4A90D9;padding:6px 12px;border-radius:4px;font-size:13px;">
+      <option>大港站区 · 站点01号</option>
+      <option>静海站区 · 站点08号</option>
+      <option>武清站区 · 站点15号</option>
+    </select>
+    <button class="time-btn active">实时</button>
+    <button class="time-btn">历史回溯</button>
+    <button class="time-btn">时间对比</button>
+    <div style="font-size:12px;color:#4A7A9B;">2026-04-24 11:26</div>
+  </div>
+</div>
+
+<!-- 主体 -->
+<div class="main">
+
+  <!-- 左侧面板 -->
+  <div class="left-panel">
+    <div class="panel-title">监测地块</div>
+    <div class="field-card active">
+      <div class="field-name">🌾 地块 A-01（小站稻）</div>
+      <div class="field-info"><span>128.6亩</span><span>大港区</span></div>
+      <div class="field-status"><span class="dot dot-green"></span><span style="color:#27AE60;font-size:11px;">土壤状态正常</span></div>
+    </div>
+    <div class="field-card">
+      <div class="field-name">🌽 地块 B-07（玉米）</div>
+      <div class="field-info"><span>86.3亩</span><span>静海区</span></div>
+      <div class="field-status"><span class="dot dot-orange"></span><span style="color:#FF9933;font-size:11px;">表层含水量偏低</span></div>
+    </div>
+    <div class="field-card">
+      <div class="field-name">🌱 地块 C-12（小麦）</div>
+      <div class="field-info"><span>203.1亩</span><span>武清区</span></div>
+      <div class="field-status"><span class="dot dot-red"></span><span style="color:#E74C3C;font-size:11px;">盐分超标预警</span></div>
+    </div>
+
+    <div class="panel-title" style="margin-top:16px;">图层显示控制</div>
+    <div class="layer-item active-layer">
+      <div class="layer-label">
+        <span class="layer-icon" style="background:linear-gradient(135deg,#4A90D9,#87CEEB);opacity:0.8;"></span>
+        土壤含水量（水分）
+      </div>
+      <div class="toggle on"></div>
+    </div>
+    <div class="layer-item active-layer">
+      <div class="layer-label">
+        <span class="layer-icon" style="background:linear-gradient(135deg,#FF9933,#FFD700);opacity:0.8;"></span>
+        土壤盐分（EC值）
+      </div>
+      <div class="toggle on"></div>
+    </div>
+    <div class="layer-item active-layer">
+      <div class="layer-label">
+        <span class="layer-icon" style="background:linear-gradient(135deg,#E74C3C,#FF6B6B);opacity:0.8;"></span>
+        土壤温度分布
+      </div>
+      <div class="toggle on"></div>
+    </div>
+    <div class="layer-item">
+      <div class="layer-label">
+        <span class="layer-icon" style="background:linear-gradient(135deg,#27AE60,#52BE80);opacity:0.8;"></span>
+        养分分布（N/P/K）
+      </div>
+      <div class="toggle"></div>
+    </div>
+    <div class="layer-item active-layer">
+      <div class="layer-label">
+        <span class="layer-icon" style="background:rgba(139,115,85,0.7);border:1px dashed rgba(255,255,255,0.3);"></span>
+        根系范围参考线
+      </div>
+      <div class="toggle on"></div>
+    </div>
+
+    <div class="panel-title" style="margin-top:16px;">视图操作</div>
+    <div class="action-btns">
+      <div class="action-btn primary">🔄 剖面切片</div>
+      <div class="action-btn">📐 旋转视角</div>
+      <div class="action-btn">🎬 时序动画</div>
+      <div class="action-btn">💧 灌溉联动</div>
+    </div>
+    <div class="action-btns">
+      <div class="action-btn">📥 导出数据</div>
+      <div class="action-btn">📋 生成报告</div>
+    </div>
+  </div>
+
+  <!-- 中心3D可视化 -->
+  <div class="center-panel">
+    <div class="viz-toolbar">
+      <div style="display:flex;align-items:center;gap:12px;">
+        <div class="viz-label">🌍 三维土壤剖面模型 · 0-80cm · 实时更新</div>
+        <span class="tag tag-blue">拖拽旋转</span>
+        <span class="tag tag-green">含水量正常</span>
+      </div>
+      <div class="viz-btns">
+        <button class="viz-btn active">水分视图</button>
+        <button class="viz-btn">盐分视图</button>
+        <button class="viz-btn">温度视图</button>
+        <button class="viz-btn">养分视图</button>
+        <button class="viz-btn">综合视图</button>
+      </div>
+    </div>
+    
+    <div class="viz-area">
+      <!-- SVG 3D土壤剖面可视化 -->
+      <svg width="100%" height="100%" viewBox="0 0 900 560" xmlns="http://www.w3.org/2000/svg" style="display:block;">
+        <defs>
+          <!-- 土壤层渐变 -->
+          <linearGradient id="soil0" x1="0%" y1="0%" x2="100%" y2="0%">
+            <stop offset="0%" style="stop-color:#6B4423;stop-opacity:0.95"/>
+            <stop offset="40%" style="stop-color:#8B6543;stop-opacity:0.95"/>
+            <stop offset="60%" style="stop-color:#9A7550;stop-opacity:0.95"/>
+            <stop offset="100%" style="stop-color:#6B4423;stop-opacity:0.95"/>
+          </linearGradient>
+          <linearGradient id="soil1" x1="0%" y1="0%" x2="100%" y2="0%">
+            <stop offset="0%" style="stop-color:#5A3820;stop-opacity:0.92"/>
+            <stop offset="45%" style="stop-color:#7B4F35;stop-opacity:0.92"/>
+            <stop offset="100%" style="stop-color:#5A3820;stop-opacity:0.92"/>
+          </linearGradient>
+          <linearGradient id="soil2" x1="0%" y1="0%" x2="100%" y2="0%">
+            <stop offset="0%" style="stop-color:#4A2E18;stop-opacity:0.9"/>
+            <stop offset="50%" style="stop-color:#6B4025;stop-opacity:0.9"/>
+            <stop offset="100%" style="stop-color:#4A2E18;stop-opacity:0.9"/>
+          </linearGradient>
+          <linearGradient id="soil3" x1="0%" y1="0%" x2="100%" y2="0%">
+            <stop offset="0%" style="stop-color:#3A2210;stop-opacity:0.88"/>
+            <stop offset="50%" style="stop-color:#5A3018;stop-opacity:0.88"/>
+            <stop offset="100%" style="stop-color:#3A2210;stop-opacity:0.88"/>
+          </linearGradient>
+          <linearGradient id="soil4" x1="0%" y1="0%" x2="100%" y2="0%">
+            <stop offset="0%" style="stop-color:#2E1A08;stop-opacity:0.85"/>
+            <stop offset="50%" style="stop-color:#4A2814;stop-opacity:0.85"/>
+            <stop offset="100%" style="stop-color:#2E1A08;stop-opacity:0.85"/>
+          </linearGradient>
+          
+          <!-- 水分热力渐变 -->
+          <linearGradient id="moisture0" x1="0%" y1="0%" x2="100%" y2="0%">
+            <stop offset="0%" style="stop-color:#87CEEB;stop-opacity:0.0"/>
+            <stop offset="20%" style="stop-color:#4A90D9;stop-opacity:0.55"/>
+            <stop offset="50%" style="stop-color:#2A6CB0;stop-opacity:0.65"/>
+            <stop offset="80%" style="stop-color:#4A90D9;stop-opacity:0.5"/>
+            <stop offset="100%" style="stop-color:#87CEEB;stop-opacity:0.0"/>
+          </linearGradient>
+          <linearGradient id="moisture1" x1="0%" y1="0%" x2="100%" y2="0%">
+            <stop offset="0%" style="stop-color:#87CEEB;stop-opacity:0.0"/>
+            <stop offset="30%" style="stop-color:#4A90D9;stop-opacity:0.6"/>
+            <stop offset="60%" style="stop-color:#2A7FD0;stop-opacity:0.7"/>
+            <stop offset="100%" style="stop-color:#87CEEB;stop-opacity:0.0"/>
+          </linearGradient>
+          <linearGradient id="moisture2" x1="0%" y1="0%" x2="100%" y2="0%">
+            <stop offset="0%" style="stop-color:#87CEEB;stop-opacity:0.0"/>
+            <stop offset="25%" style="stop-color:#5AA0E0;stop-opacity:0.65"/>
+            <stop offset="55%" style="stop-color:#3A8AD0;stop-opacity:0.75"/>
+            <stop offset="100%" style="stop-color:#87CEEB;stop-opacity:0.0"/>
+          </linearGradient>
+          <linearGradient id="moisture3" x1="0%" y1="0%" x2="100%" y2="0%">
+            <stop offset="0%" style="stop-color:#87CEEB;stop-opacity:0.0"/>
+            <stop offset="20%" style="stop-color:#27AE60;stop-opacity:0.5"/>
+            <stop offset="60%" style="stop-color:#1A9050;stop-opacity:0.65"/>
+            <stop offset="100%" style="stop-color:#87CEEB;stop-opacity:0.0"/>
+          </linearGradient>
+          <linearGradient id="moisture4" x1="0%" y1="0%" x2="100%" y2="0%">
+            <stop offset="0%" style="stop-color:#87CEEB;stop-opacity:0.0"/>
+            <stop offset="30%" style="stop-color:#27AE60;stop-opacity:0.55"/>
+            <stop offset="65%" style="stop-color:#2ABF65;stop-opacity:0.6"/>
+            <stop offset="100%" style="stop-color:#87CEEB;stop-opacity:0.0"/>
+          </linearGradient>
+          
+          <!-- 3D立体感右侧面 -->
+          <linearGradient id="sideGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+            <stop offset="0%" style="stop-color:#1A0A00;stop-opacity:0.9"/>
+            <stop offset="100%" style="stop-color:#3A2010;stop-opacity:0.6"/>
+          </linearGradient>
+          
+          <!-- 顶面 -->
+          <linearGradient id="topGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+            <stop offset="0%" style="stop-color:#A0800A;stop-opacity:0.7"/>
+            <stop offset="100%" style="stop-color:#7B5510;stop-opacity:0.5"/>
+          </linearGradient>
+          
+          <!-- 发光效果 -->
+          <filter id="glow">
+            <feGaussianBlur stdDeviation="3" result="coloredBlur"/>
+            <feMerge><feMergeNode in="coloredBlur"/><feMergeNode in="SourceGraphic"/></feMerge>
+          </filter>
+          <filter id="glow2">
+            <feGaussianBlur stdDeviation="5" result="coloredBlur"/>
+            <feMerge><feMergeNode in="coloredBlur"/><feMergeNode in="SourceGraphic"/></feMerge>
+          </filter>
+          
+          <!-- 网格图案 -->
+          <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
+            <path d="M 40 0 L 0 0 0 40" fill="none" stroke="rgba(74,144,217,0.08)" stroke-width="0.5"/>
+          </pattern>
+        </defs>
+        
+        <!-- 背景网格 -->
+        <rect width="900" height="560" fill="url(#grid)"/>
+        
+        <!-- 坐标轴 -->
+        <line x1="120" y1="80" x2="120" y2="490" stroke="rgba(74,144,217,0.4)" stroke-width="1.5" stroke-dasharray="4,3"/>
+        
+        <!-- Y轴标签（深度） -->
+        <text x="90" y="105" fill="rgba(74,144,217,0.7)" font-size="11" text-anchor="middle">0cm</text>
+        <text x="90" y="165" fill="rgba(74,144,217,0.7)" font-size="11" text-anchor="middle">10cm</text>
+        <text x="90" y="225" fill="rgba(74,144,217,0.7)" font-size="11" text-anchor="middle">20cm</text>
+        <text x="90" y="305" fill="rgba(74,144,217,0.7)" font-size="11" text-anchor="middle">40cm</text>
+        <text x="90" y="385" fill="rgba(74,144,217,0.7)" font-size="11" text-anchor="middle">60cm</text>
+        <text x="90" y="455" fill="rgba(74,144,217,0.7)" font-size="11" text-anchor="middle">80cm</text>
+        
+        <!-- 深度轴箭头 -->
+        <text x="75" y="510" fill="rgba(74,144,217,0.5)" font-size="11">深度↓</text>
+        
+        <!-- 3D体块：右侧面（立体感） -->
+        <!-- 层0-10 右侧面 -->
+        <polygon points="700,98 740,78 740,138 700,158" fill="url(#sideGrad)" opacity="0.7"/>
+        <!-- 层10-20 右侧面 -->
+        <polygon points="700,158 740,138 740,198 700,218" fill="url(#sideGrad)" opacity="0.65"/>
+        <!-- 层20-40 右侧面 -->
+        <polygon points="700,218 740,198 740,298 700,318" fill="url(#sideGrad)" opacity="0.6"/>
+        <!-- 层40-60 右侧面 -->
+        <polygon points="700,318 740,298 740,398 700,418" fill="url(#sideGrad)" opacity="0.55"/>
+        <!-- 层60-80 右侧面 -->
+        <polygon points="700,418 740,398 740,468 700,488" fill="url(#sideGrad)" opacity="0.5"/>
+        
+        <!-- 顶面 -->
+        <polygon points="120,98 160,78 740,78 700,98" fill="url(#topGrad)" opacity="0.8"/>
+        
+        <!-- 土壤层0-10cm -->
+        <rect x="120" y="98" width="580" height="60" fill="url(#soil0)" rx="1"/>
+        <rect x="120" y="98" width="580" height="60" fill="url(#moisture0)"/>
+        
+        <!-- 土壤层10-20cm -->
+        <rect x="120" y="158" width="580" height="60" fill="url(#soil1)" rx="1"/>
+        <rect x="120" y="158" width="580" height="60" fill="url(#moisture1)"/>
+        
+        <!-- 土壤层20-40cm -->
+        <rect x="120" y="218" width="580" height="100" fill="url(#soil2)" rx="1"/>
+        <rect x="120" y="218" width="580" height="100" fill="url(#moisture2)"/>
+        
+        <!-- 土壤层40-60cm -->
+        <rect x="120" y="318" width="580" height="100" fill="url(#soil3)" rx="1"/>
+        <rect x="120" y="318" width="580" height="100" fill="url(#moisture3)"/>
+        
+        <!-- 土壤层60-80cm -->
+        <rect x="120" y="418" width="580" height="70" fill="url(#soil4)" rx="1"/>
+        <rect x="120" y="418" width="580" height="70" fill="url(#moisture4)"/>
+        
+        <!-- 层分界线 -->
+        <line x1="120" y1="158" x2="700" y2="158" stroke="rgba(255,255,255,0.15)" stroke-width="1"/>
+        <line x1="120" y1="218" x2="700" y2="218" stroke="rgba(255,255,255,0.12)" stroke-width="1"/>
+        <line x1="120" y1="318" x2="700" y2="318" stroke="rgba(255,255,255,0.10)" stroke-width="1"/>
+        <line x1="120" y1="418" x2="700" y2="418" stroke="rgba(255,255,255,0.08)" stroke-width="1"/>
+        
+        <!-- 右侧层分界线 -->
+        <line x1="700" y1="158" x2="740" y2="138" stroke="rgba(255,255,255,0.1)" stroke-width="0.5"/>
+        <line x1="700" y1="218" x2="740" y2="198" stroke="rgba(255,255,255,0.1)" stroke-width="0.5"/>
+        <line x1="700" y1="318" x2="740" y2="298" stroke="rgba(255,255,255,0.1)" stroke-width="0.5"/>
+        <line x1="700" y1="418" x2="740" y2="398" stroke="rgba(255,255,255,0.1)" stroke-width="0.5"/>
+        
+        <!-- 水分气泡动画区（层0-10，含水量27%，偏低） -->
+        <circle cx="220" cy="125" r="7" fill="rgba(74,144,217,0.5)" filter="url(#glow)">
+          <animate attributeName="r" values="5;8;5" dur="2.5s" repeatCount="indefinite"/>
+          <animate attributeName="opacity" values="0.5;0.9;0.5" dur="2.5s" repeatCount="indefinite"/>
+        </circle>
+        <circle cx="350" cy="115" r="5" fill="rgba(74,144,217,0.4)" filter="url(#glow)">
+          <animate attributeName="r" values="4;7;4" dur="2s" repeatCount="indefinite" begin="0.5s"/>
+          <animate attributeName="opacity" values="0.4;0.8;0.4" dur="2s" repeatCount="indefinite" begin="0.5s"/>
+        </circle>
+        <circle cx="480" cy="128" r="6" fill="rgba(74,144,217,0.45)" filter="url(#glow)">
+          <animate attributeName="r" values="5;8;5" dur="3s" repeatCount="indefinite" begin="1s"/>
+        </circle>
+        <circle cx="600" cy="118" r="4" fill="rgba(74,144,217,0.35)" filter="url(#glow)">
+          <animate attributeName="r" values="3;6;3" dur="2.2s" repeatCount="indefinite" begin="0.8s"/>
+        </circle>
+        
+        <!-- 水分气泡（层10-20，含水量32%，正常） -->
+        <circle cx="250" cy="185" r="8" fill="rgba(74,160,210,0.55)" filter="url(#glow)">
+          <animate attributeName="r" values="6;10;6" dur="2.8s" repeatCount="indefinite"/>
+        </circle>
+        <circle cx="420" cy="178" r="6" fill="rgba(74,144,217,0.5)" filter="url(#glow)">
+          <animate attributeName="r" values="5;8;5" dur="2.3s" repeatCount="indefinite" begin="0.6s"/>
+        </circle>
+        <circle cx="560" cy="190" r="9" fill="rgba(74,160,220,0.6)" filter="url(#glow)">
+          <animate attributeName="r" values="7;11;7" dur="3.2s" repeatCount="indefinite" begin="1.2s"/>
+        </circle>
+        
+        <!-- 水分气泡（层20-40，含水量38%，良好） -->
+        <circle cx="200" cy="258" r="10" fill="rgba(74,170,220,0.6)" filter="url(#glow2)">
+          <animate attributeName="r" values="8;13;8" dur="3s" repeatCount="indefinite"/>
+        </circle>
+        <circle cx="330" cy="275" r="8" fill="rgba(60,150,210,0.55)" filter="url(#glow)">
+          <animate attributeName="r" values="6;11;6" dur="2.7s" repeatCount="indefinite" begin="0.7s"/>
+        </circle>
+        <circle cx="490" cy="260" r="11" fill="rgba(74,170,225,0.65)" filter="url(#glow2)">
+          <animate attributeName="r" values="9;14;9" dur="3.5s" repeatCount="indefinite" begin="1.5s"/>
+        </circle>
+        <circle cx="630" cy="282" r="7" fill="rgba(74,160,210,0.5)" filter="url(#glow)">
+          <animate attributeName="r" values="6;10;6" dur="2.5s" repeatCount="indefinite" begin="0.9s"/>
+        </circle>
+        
+        <!-- 水分气泡（层40-60，含水量40%，饱和） -->
+        <circle cx="230" cy="358" r="12" fill="rgba(39,174,96,0.55)" filter="url(#glow2)">
+          <animate attributeName="r" values="10;15;10" dur="3.2s" repeatCount="indefinite"/>
+        </circle>
+        <circle cx="400" cy="370" r="10" fill="rgba(39,180,100,0.5)" filter="url(#glow)">
+          <animate attributeName="r" values="8;12;8" dur="2.8s" repeatCount="indefinite" begin="0.8s"/>
+        </circle>
+        <circle cx="560" cy="355" r="13" fill="rgba(39,174,96,0.6)" filter="url(#glow2)">
+          <animate attributeName="r" values="11;16;11" dur="3.8s" repeatCount="indefinite" begin="1.8s"/>
+        </circle>
+        
+        <!-- 水分气泡（层60-80，含水量42%，潜水层高） -->
+        <circle cx="280" cy="448" r="14" fill="rgba(39,174,96,0.65)" filter="url(#glow2)">
+          <animate attributeName="r" values="12;17;12" dur="3.5s" repeatCount="indefinite"/>
+        </circle>
+        <circle cx="460" cy="455" r="11" fill="rgba(39,180,100,0.6)" filter="url(#glow2)">
+          <animate attributeName="r" values="9;14;9" dur="3s" repeatCount="indefinite" begin="1s"/>
+        </circle>
+        <circle cx="620" cy="445" r="13" fill="rgba(39,174,96,0.55)" filter="url(#glow2)">
+          <animate attributeName="r" values="11;16;11" dur="4s" repeatCount="indefinite" begin="2s"/>
+        </circle>
+        
+        <!-- 根系系统（主根+侧根） -->
+        <!-- 主根 -->
+        <path d="M 300,98 Q 295,160 300,230 Q 298,290 302,340" 
+              stroke="#8BC34A" stroke-width="2.5" fill="none" opacity="0.8" filter="url(#glow)"/>
+        <!-- 侧根层1 -->
+        <path d="M 298,135 Q 260,150 230,148" stroke="#8BC34A" stroke-width="1.5" fill="none" opacity="0.7"/>
+        <path d="M 299,140 Q 340,155 370,150" stroke="#8BC34A" stroke-width="1.5" fill="none" opacity="0.7"/>
+        <!-- 侧根层2 -->
+        <path d="M 300,180 Q 255,195 220,192" stroke="#8BC34A" stroke-width="1.8" fill="none" opacity="0.65"/>
+        <path d="M 300,188 Q 348,202 385,198" stroke="#8BC34A" stroke-width="1.8" fill="none" opacity="0.65"/>
+        <!-- 侧根层3（20-40cm主要分布） -->
+        <path d="M 301,235 Q 245,255 200,252" stroke="#8BC34A" stroke-width="2" fill="none" opacity="0.6"/>
+        <path d="M 301,245 Q 360,265 405,260" stroke="#8BC34A" stroke-width="2" fill="none" opacity="0.6"/>
+        <path d="M 299,265 Q 250,280 210,278" stroke="#8BC34A" stroke-width="1.5" fill="none" opacity="0.5"/>
+        <path d="M 300,275 Q 355,285 400,282" stroke="#8BC34A" stroke-width="1.5" fill="none" opacity="0.5"/>
+        <!-- 少量深根 40cm以下 -->
+        <path d="M 302,325 Q 290,355 295,385" stroke="#6B9C3A" stroke-width="1.2" fill="none" opacity="0.4" stroke-dasharray="4,3"/>
+        
+        <!-- 根系范围参考线 -->
+        <rect x="120" y="98" width="580" height="222" fill="none" stroke="rgba(139,195,74,0.3)" stroke-width="1.5" stroke-dasharray="6,4"/>
+        <text x="125" y="314" fill="rgba(139,195,74,0.6)" font-size="10">─ 水稻根系主要分布范围（0-40cm）</text>
+        
+        <!-- 温度标注（右侧悬浮标注） -->
+        <text x="760" y="128" fill="rgba(255,153,51,0.9)" font-size="12" font-weight="bold">24.8°C</text>
+        <text x="760" y="142" fill="rgba(255,153,51,0.6)" font-size="10">偏高</text>
+        <line x1="740" y1="128" x2="755" y2="128" stroke="rgba(255,153,51,0.5)" stroke-width="1" stroke-dasharray="3,2"/>
+        
+        <text x="760" y="188" fill="rgba(74,144,217,0.9)" font-size="12" font-weight="bold">20.3°C</text>
+        <text x="760" y="202" fill="rgba(74,144,217,0.6)" font-size="10">适宜</text>
+        <line x1="740" y1="188" x2="755" y2="188" stroke="rgba(74,144,217,0.4)" stroke-width="1" stroke-dasharray="3,2"/>
+        
+        <text x="760" y="268" fill="rgba(39,174,96,0.9)" font-size="12" font-weight="bold">16.5°C</text>
+        <text x="760" y="282" fill="rgba(39,174,96,0.6)" font-size="10">良好</text>
+        <line x1="740" y1="268" x2="755" y2="268" stroke="rgba(39,174,96,0.4)" stroke-width="1" stroke-dasharray="3,2"/>
+        
+        <text x="760" y="368" fill="rgba(39,174,96,0.8)" font-size="12" font-weight="bold">12.1°C</text>
+        <line x1="740" y1="368" x2="755" y2="368" stroke="rgba(39,174,96,0.35)" stroke-width="1" stroke-dasharray="3,2"/>
+        
+        <text x="760" y="455" fill="rgba(39,174,96,0.7)" font-size="12" font-weight="bold">9.8°C</text>
+        <line x1="740" y1="455" x2="755" y2="455" stroke="rgba(39,174,96,0.3)" stroke-width="1" stroke-dasharray="3,2"/>
+        
+        <!-- 含水量标注（左侧） -->
+        <rect x="10" y="112" width="75" height="28" rx="4" fill="rgba(74,144,217,0.15)" stroke="rgba(74,144,217,0.4)" stroke-width="1"/>
+        <text x="48" y="123" fill="#4A90D9" font-size="11" font-weight="bold" text-anchor="middle">27%</text>
+        <text x="48" y="135" fill="rgba(74,144,217,0.7)" font-size="9" text-anchor="middle">⚠ 偏低</text>
+        
+        <rect x="10" y="172" width="75" height="28" rx="4" fill="rgba(74,144,217,0.18)" stroke="rgba(74,144,217,0.5)" stroke-width="1"/>
+        <text x="48" y="183" fill="#4A90D9" font-size="11" font-weight="bold" text-anchor="middle">32%</text>
+        <text x="48" y="195" fill="rgba(74,144,217,0.7)" font-size="9" text-anchor="middle">✓ 适宜</text>
+        
+        <rect x="10" y="252" width="75" height="28" rx="4" fill="rgba(39,174,96,0.18)" stroke="rgba(39,174,96,0.5)" stroke-width="1"/>
+        <text x="48" y="263" fill="#27AE60" font-size="11" font-weight="bold" text-anchor="middle">38%</text>
+        <text x="48" y="275" fill="rgba(39,174,96,0.7)" font-size="9" text-anchor="middle">✓ 良好</text>
+        
+        <rect x="10" y="352" width="75" height="28" rx="4" fill="rgba(39,174,96,0.15)" stroke="rgba(39,174,96,0.4)" stroke-width="1"/>
+        <text x="48" y="363" fill="#27AE60" font-size="11" font-weight="bold" text-anchor="middle">40%</text>
+        <text x="48" y="375" fill="rgba(39,174,96,0.7)" font-size="9" text-anchor="middle">≈ FC上限</text>
+        
+        <rect x="10" y="438" width="75" height="28" rx="4" fill="rgba(39,174,96,0.12)" stroke="rgba(39,174,96,0.35)" stroke-width="1"/>
+        <text x="48" y="449" fill="#52BE80" font-size="11" font-weight="bold" text-anchor="middle">42%</text>
+        <text x="48" y="461" fill="rgba(39,174,96,0.6)" font-size="9" text-anchor="middle">潜水层</text>
+        
+        <!-- 预警标注（含水量偏低区域） -->
+        <rect x="135" y="99" width="110" height="58" rx="2" fill="none" stroke="#E74C3C" stroke-width="1.5" stroke-dasharray="5,3" opacity="0.7"/>
+        <circle cx="162" cy="86" r="9" fill="rgba(231,76,60,0.8)"/>
+        <text x="162" y="90" fill="#fff" font-size="10" font-weight="bold" text-anchor="middle">!</text>
+        <rect x="130" y="70" width="130" height="22" rx="3" fill="rgba(231,76,60,0.8)"/>
+        <text x="195" y="84" fill="#fff" font-size="10" text-anchor="middle">表层含水量偏低 ⚠</text>
+        
+        <!-- 灌溉决策提示 -->
+        <rect x="340" y="55" width="220" height="30" rx="6" fill="rgba(74,144,217,0.25)" stroke="rgba(74,144,217,0.6)" stroke-width="1.5"/>
+        <text x="450" y="73" fill="#87CEEB" font-size="12" text-anchor="middle" font-weight="bold">💧 建议灌水 18 升/亩 · 建议时间：今晚</text>
+        
+        <!-- 盐分标注（EC值） -->
+        <text x="640" y="125" fill="rgba(255,215,0,0.7)" font-size="10">EC 0.8</text>
+        <text x="640" y="183" fill="rgba(255,215,0,0.6)" font-size="10">EC 0.6</text>
+        <text x="640" y="268" fill="rgba(255,215,0,0.5)" font-size="10">EC 0.4</text>
+        <text x="640" y="368" fill="rgba(255,215,0,0.4)" font-size="10">EC 0.3</text>
+        
+        <!-- 图例 -->
+        <rect x="130" y="510" width="600" height="40" rx="4" fill="rgba(13,27,42,0.8)" stroke="rgba(74,144,217,0.2)" stroke-width="1"/>
+        <circle cx="155" cy="530" r="5" fill="rgba(74,144,217,0.7)"/>
+        <text x="166" y="534" fill="rgba(200,220,240,0.8)" font-size="11">含水量（蓝色深浅）</text>
+        <line x1="265" y1="530" x2="285" y2="530" stroke="rgba(255,215,0,0.7)" stroke-width="2"/>
+        <text x="292" y="534" fill="rgba(200,220,240,0.8)" font-size="11">EC盐分值</text>
+        <line x1="360" y1="525" x2="360" y2="535" stroke="rgba(255,153,51,0.7)" stroke-width="2"/>
+        <text x="366" y="534" fill="rgba(200,220,240,0.8)" font-size="11">温度（橙色值）</text>
+        <path d="M 460,530 Q 465,525 470,530" stroke="#8BC34A" stroke-width="2" fill="none"/>
+        <text x="476" y="534" fill="rgba(200,220,240,0.8)" font-size="11">根系分布</text>
+        <rect x="560" y="525" width="12" height="10" rx="1" fill="none" stroke="rgba(139,195,74,0.5)" stroke-dasharray="3,2"/>
+        <text x="577" y="534" fill="rgba(200,220,240,0.8)" font-size="11">根系主要范围</text>
+        
+        <!-- 坐标信息 -->
+        <text x="450" y="22" fill="rgba(74,144,217,0.6)" font-size="12" text-anchor="middle">地块 A-01（小站稻） · 大港站 · 传感器ID: SN-DAG-001 · 更新: 11:20</text>
+      </svg>
+    </div>
+    
+    <!-- 底部时间轴 -->
+    <div style="padding:12px 20px;background:rgba(13,27,42,0.9);border-top:1px solid rgba(74,144,217,0.15);">
+      <div style="display:flex;align-items:center;gap:12px;">
+        <span style="font-size:12px;color:#7A9BBF;width:60px;">时间轴</span>
+        <div style="flex:1;background:rgba(255,255,255,0.08);height:6px;border-radius:3px;position:relative;">
+          <div style="position:absolute;left:0;top:0;width:75%;height:100%;background:linear-gradient(90deg,#1A3A5C,#4A90D9);border-radius:3px;"></div>
+          <div style="position:absolute;left:75%;top:-4px;width:14px;height:14px;background:#4A90D9;border-radius:50%;box-shadow:0 0 6px rgba(74,144,217,0.8);"></div>
+        </div>
+        <div style="display:flex;justify-content:space-between;width:420px;font-size:11px;color:#5A7A9A;">
+          <span>4月20日</span><span>4月21日</span><span>4月22日</span><span>4月23日</span><span style="color:#4A90D9;font-weight:bold;">4月24日 11:20</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 右侧数据面板 -->
+  <div class="right-panel">
+    <div class="panel-title">FC/WP 精准灌溉参数</div>
+    
+    <div class="fc-wp-chart">
+      <div class="fc-wp-title">🌊 土壤水力学参数（综合0-40cm）</div>
+      <div style="margin-bottom:8px;">
+        <div style="display:flex;justify-content:space-between;font-size:11px;color:#7A9BBF;margin-bottom:4px;">
+          <span>当前含水量</span><span style="color:#FF9933;font-weight:bold;">28.4%</span>
+        </div>
+        <div class="water-gauge">
+          <div class="gauge-fill" style="width:71%;background:linear-gradient(90deg,#4A90D9,#87CEEB);">
+            <span style="font-size:11px;font-weight:bold;color:#fff;">28.4%</span>
+          </div>
+          <div class="gauge-wp" style="left:28%;"></div>
+          <div class="gauge-fc" style="left:82%;"></div>
+        </div>
+        <div class="gauge-labels">
+          <span>WP 11%</span><span style="color:#E74C3C;">▲萎蔫</span><span style="color:#4A90D9;">FC 41%▲</span><span>100%</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel-title">分层传感器数据</div>
+    <table class="sensor-table">
+      <thead>
+        <tr>
+          <th>层位</th>
+          <th>含水量</th>
+          <th>温度</th>
+          <th>EC盐分</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><span style="color:#FF9933;">0-10cm</span></td>
+          <td>
+            <div style="display:flex;align-items:center;gap:6px;">
+              <div class="progress-bar" style="width:70px;">
+                <div class="progress-fill fill-orange" style="width:42%;"></div>
+              </div>
+              <span style="color:#FF9933;font-size:11px;">27%</span>
+            </div>
+          </td>
+          <td><span style="color:#FF9933;">24.8°C</span></td>
+          <td>0.8</td>
+        </tr>
+        <tr>
+          <td>10-20cm</td>
+          <td>
+            <div style="display:flex;align-items:center;gap:6px;">
+              <div class="progress-bar" style="width:70px;">
+                <div class="progress-fill fill-blue" style="width:51%;"></div>
+              </div>
+              <span>32%</span>
+            </div>
+          </td>
+          <td>20.3°C</td>
+          <td>0.6</td>
+        </tr>
+        <tr>
+          <td>20-40cm</td>
+          <td>
+            <div style="display:flex;align-items:center;gap:6px;">
+              <div class="progress-bar" style="width:70px;">
+                <div class="progress-fill fill-blue" style="width:60%;"></div>
+              </div>
+              <span>38%</span>
+            </div>
+          </td>
+          <td>16.5°C</td>
+          <td>0.4</td>
+        </tr>
+        <tr>
+          <td>40-60cm</td>
+          <td>
+            <div style="display:flex;align-items:center;gap:6px;">
+              <div class="progress-bar" style="width:70px;">
+                <div class="progress-fill fill-green" style="width:63%;"></div>
+              </div>
+              <span style="color:#27AE60;">40%</span>
+            </div>
+          </td>
+          <td>12.1°C</td>
+          <td>0.3</td>
+        </tr>
+        <tr>
+          <td>60-80cm</td>
+          <td>
+            <div style="display:flex;align-items:center;gap:6px;">
+              <div class="progress-bar" style="width:70px;">
+                <div class="progress-fill fill-green" style="width:66%;"></div>
+              </div>
+              <span style="color:#27AE60;">42%</span>
+            </div>
+          </td>
+          <td>9.8°C</td>
+          <td>0.2</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <div class="panel-title">关键参数指标</div>
+    <div class="param-grid">
+      <div class="param-card">
+        <div class="param-value">41<span class="param-unit">%</span></div>
+        <div class="param-label">田间持水量 FC</div>
+      </div>
+      <div class="param-card">
+        <div class="param-value" style="color:#FF9933;">11<span class="param-unit">%</span></div>
+        <div class="param-label">萎蔫点 WP</div>
+      </div>
+      <div class="param-card">
+        <div class="param-value green">30<span class="param-unit">%</span></div>
+        <div class="param-label">有效含水量 TAW</div>
+      </div>
+      <div class="param-card">
+        <div class="param-value orange">2.8<span class="param-unit">mm/d</span></div>
+        <div class="param-label">日耗水量 ETc</div>
+      </div>
+    </div>
+
+    <div class="panel-title" style="margin-top:14px;">智能预警</div>
+    <div class="alert-card warning">
+      <div class="alert-icon">⚠️</div>
+      <div>
+        <div class="alert-title">表层含水量不足</div>
+        <div class="alert-text">0-10cm含水量27%，低于灌溉触发阈值（FC×65%=26.7%），建议今日傍晚灌溉。</div>
+      </div>
+    </div>
+    <div class="alert-card normal">
+      <div class="alert-icon">✅</div>
+      <div>
+        <div class="alert-title normal">根系层水分良好</div>
+        <div class="alert-text">20-40cm主根系层含水量38%，处于适宜范围（FC×70%-85%）。</div>
+      </div>
+    </div>
+    <div class="alert-card normal">
+      <div class="alert-icon">📊</div>
+      <div>
+        <div class="alert-title normal">盐分EC值正常</div>
+        <div class="alert-text">全层EC<1.0，适合水稻生长，无盐渍化风险。</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 底部状态栏 -->
+<div class="status-bar">
+  <div class="status-item"><div class="status-dot"></div>数据实时更新 · 10min/次</div>
+  <div class="status-item">传感器编号：SN-DAG-001 · 站点：大港01</div>
+  <div class="status-item">Saxton模型 · FC精度误差 &lt;3%</div>
+  <div class="status-item">上次更新：2026-04-24 11:20:05</div>
+  <div class="status-item">TSADS 2027 · 土壤数字孪生引擎 v2.1</div>
+</div>
+
+</body>
+</html>
